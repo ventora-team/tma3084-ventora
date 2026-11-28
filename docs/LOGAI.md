@@ -63,3 +63,24 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `deno test --allow-env` in `supabase/functions/gemini-test`: 10 passed; the live function answered the browser pre-check with 405 before the change. Deployed 19 Nov (version 8): pre-check 200 with CORS headers, public key and no login still 401.
   - Web build served locally: login screen and its empty-field check work in the browser. Signed-in run with the live AI (20 Nov, Nasriq): real draft returned.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/21
+
+
+## AI-004
+
+- **Date:** 29 Nov 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Project structure (`lib/` restructure into `app/`, `core/`, `features/`), order deposit and allergy rules, and the split of login, reply and complaint pages out of `router.dart` (SRS Section 3.1 and FR-03, FR-05, FR-11)
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked how to restructure the Flutter `lib/` folder into feature folders, how to move files safely with Git on Windows, how to split `router.dart`, how to fix analyzer, format and coverage errors in CI, and how to extract the deposit and allergy rules into a testable file.
+- **AI Output Summary:** A proposed folder layout; PowerShell and Git commands for moving files; code for `order_rules.dart` and its unit tests; widget test drafts for the order form; import fixes after the split; a PR description and template answers.
+- **Human Refinement & Debugging:**
+  - Ran every command myself and pasted the output back when something failed (a PowerShell parse error, a wrong `Select-String` flag, and a wrong branch name). Each fix was checked against the real output.
+  - Corrected a first test that used a positional field index, which failed; changed it to a label-based finder.
+  - Checked `pubspec.yaml` before accepting the analyzer's advice on the `material_ui` import.
+  - Kept `LoginScreen` (wireframe) and did not delete it, because it is a team decision.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed .`: 0 changes.
+  - `flutter analyze`: no issues.
+  - `flutter test`: 16 passed, 1 skipped (release-to-reply, pending a team decision).
+  - CI on the refactor PR: format, analyze, tests and coverage passed.
+  - PR: [https://github.com/ventora-team/tma3084-ventora/pull/29] (reviewer: `<teammate name>`)
