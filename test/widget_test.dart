@@ -5,6 +5,7 @@ import 'package:mawar_cake_house/features/ai/data/ai_service.dart';
 import 'package:mawar_cake_house/features/complaints/domain/complaint_box.dart';
 import 'package:mawar_cake_house/app/router.dart';
 import 'package:mawar_cake_house/app/session.dart';
+import 'package:mawar_cake_house/features/auth/presentation/login_page.dart';
 
 Widget app(DraftReply draft, ComplaintBox box) => MaterialApp(
   home: HomePage(draft: draft, complaints: box),
