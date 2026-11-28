@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'features/auth/presentation/login_page.dart';
+import 'features/auth/presentation/login_screen.dart';
 import 'features/ai/data/ai_service.dart';
 import 'features/complaints/domain/complaint_box.dart';
 import 'app/router.dart';
@@ -39,7 +39,10 @@ class MawarApp extends StatelessWidget {
       home: StreamBuilder<AuthState>(
         stream: auth.onAuthStateChange,
         builder: (context, _) => auth.currentSession == null
-            ? const LoginPage(signIn: signInWithUsername)
+            ? LoginScreen(
+                onSignIn: (username, password, rememberMe) =>
+                    signInWithUsername(username, password),
+              )
             : HomePage(
                 draft: draftWithSupabase,
                 complaints: complaints,

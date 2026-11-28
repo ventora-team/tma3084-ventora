@@ -5,7 +5,7 @@ import 'package:mawar_cake_house/features/ai/data/ai_service.dart';
 import 'package:mawar_cake_house/features/complaints/domain/complaint_box.dart';
 import 'package:mawar_cake_house/app/router.dart';
 import 'package:mawar_cake_house/app/session.dart';
-import 'package:mawar_cake_house/features/auth/presentation/login_page.dart';
+import 'package:mawar_cake_house/features/auth/presentation/login_screen.dart';
 
 Widget app(DraftReply draft, ComplaintBox box) => MaterialApp(
   home: HomePage(draft: draft, complaints: box),
@@ -161,8 +161,8 @@ void main() {
     String? used;
     await t.pumpWidget(
       MaterialApp(
-        home: LoginPage(
-          signIn: (u, p) async {
+        home: LoginScreen(
+          onSignIn: (u, p, _) async {
             used = u;
             if (p != 'right') throw Exception('bad');
           },
@@ -171,7 +171,7 @@ void main() {
     );
     await t.tap(find.text('Sign in'));
     await t.pump();
-    expect(find.text('Enter your username and password.'), findsOneWidget);
+    expect(find.text('Please enter your username'), findsOneWidget);
 
     await t.enterText(find.byType(TextField).at(0), 'siti');
     await t.enterText(find.byType(TextField).at(1), 'wrong');

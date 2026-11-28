@@ -65,8 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorMessage =
-            'Login failed. Please check your username and password.';
+        _errorMessage = 'Wrong username or password.';
       });
     } finally {
       if (mounted) {
