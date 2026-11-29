@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app/session.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/ai/data/ai_service.dart';
 import 'features/complaints/domain/complaint_box.dart';
@@ -18,12 +19,29 @@ Future<void> main() async {
   runApp(MawarApp(complaints: ComplaintBox()));
 }
 
-/// Supabase has no username login, so each username maps to a hidden email (docs/BACKEND_SUPABASE.md).
-Future<void> signInWithUsername(String username, String password) =>
-    Supabase.instance.client.auth.signInWithPassword(
-      email: '${username.trim().toLowerCase()}@mawarcake.example.com',
-      password: password,
-    );
+Future<void> signInWithUsername(String username, String password) async {
+  final auth = Supabase.instance.client.auth;
+  final res = await auth.signInWithPassword(
+    email: '${username.trim().toLowerCase()}@mawarcake.example.com',
+    password: password,
+  );
+  final userId = res.user!.id;
+  final row = await Supabase.instance.client
+      .from('profiles')
+      .select('role, active')
+      .eq('id', userId)
+      .single();
+
+  if (row['active'] != true) {
+    await auth.signOut();
+    throw Exception('inactive account');
+  }
+  currentRole.value = switch (row['role']) {
+    'owner' => Role.owner,
+    'admin' => Role.admin,
+    _ => Role.staff,
+  };
+}
 
 class MawarApp extends StatelessWidget {
   const MawarApp({super.key, required this.complaints});
@@ -46,7 +64,10 @@ class MawarApp extends StatelessWidget {
             : HomePage(
                 draft: draftWithSupabase,
                 complaints: complaints,
-                onSignOut: auth.signOut,
+                onSignOut: () async {
+                  currentRole.value = Role.staff;
+                  await auth.signOut();
+                },
               ),
       ),
     );
