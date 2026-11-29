@@ -84,3 +84,23 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `flutter test`: 16 passed, 1 skipped (release-to-reply, pending a team decision).
   - CI on the refactor PR: format, analyze, tests and coverage passed.
   - PR: [https://github.com/ventora-team/tma3084-ventora/pull/29] (reviewer: `<teammate name>`)
+
+  ## AI-005
+
+- **Date:** 29 Nov 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Supabase migration history (`supabase/migrations/`) and the admin role (FR-11, SRS Section 3.2.5)
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked how to resolve a Supabase CLI error ("Remote migration versions not found in local migrations directory"), how to check which migrations the team database has applied, how to rename the local migration files to match, and how to write a migration that adds an admin role with owner-only role changes and a single owner.
+- **AI Output Summary:** Explanation of the CLI error; PowerShell commands to list migration history and rename six files; a draft migration (`admin_role`) that allows the admin role value, makes `is_owner()` accept admin, blocks non-owners from changing roles, and keeps one owner; the SQL check for the constraint.
+- **Human Refinement & Debugging:**
+  - Did not run the suggested `migration repair` or `db pull` commands, because they change shared state. Checked the history with the team's database first.
+  - Found the first SQL was run against the test project, not the team project, and stopped; the team project was checked by its reference ID before any push.
+  - Corrected the AI's first assumption that several owners were allowed: the owner confirmed there is one owner, and the migration was changed to match.
+  - Confirmed the rename was safe with a dry run before committing.
+- **Verification & GitHub PR Link:**
+  - `supabase db push --remote --dry-run` after the rename: "Remote database is up to date."
+  - Migration `admin_role`: <pending, not yet applied>
+  - PR for the rename: <[https://github.com/ventora-team/tma3084-ventora/pull/33]>
+  - PR for the admin-role migration: <pending>
+  - Reviewer: <teammate name>
