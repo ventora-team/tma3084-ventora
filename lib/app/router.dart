@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../features/admin/presentation/admin_page.dart';
 import '../features/ai/data/ai_service.dart';
 import '../features/complaints/domain/complaint_box.dart';
 import 'session.dart';
@@ -8,23 +9,39 @@ import '../features/orders/presentation/order_list_screen.dart';
 import '../features/ai/presentation/reply_page.dart';
 import '../features/complaints/presentation/complaints_page.dart';
 
-enum _Section { orders, points, menu, reply, complaints, admin }
+enum _Section {
+  order,
+  voucher,
+  menu,
+  reply,
+  account,
+  inventory,
+  points,
+  complaints,
+  admin,
+}
 
 extension on _Section {
   String get title => switch (this) {
-    _Section.orders => 'Orders',
-    _Section.points => 'Points',
+    _Section.order => 'Order',
+    _Section.voucher => 'Voucher',
     _Section.menu => 'Menu',
     _Section.reply => 'Reply',
+    _Section.account => 'Account',
+    _Section.inventory => 'Inventory',
+    _Section.points => 'Points',
     _Section.complaints => 'Complaints',
     _Section.admin => 'Admin',
   };
 
   IconData get icon => switch (this) {
-    _Section.orders => Icons.receipt_long_outlined,
-    _Section.points => Icons.stars_outlined,
+    _Section.order => Icons.receipt_long_outlined,
+    _Section.voucher => Icons.local_offer_outlined,
     _Section.menu => Icons.restaurant_menu_outlined,
     _Section.reply => Icons.chat_bubble_outline,
+    _Section.account => Icons.person_outline,
+    _Section.inventory => Icons.inventory_2_outlined,
+    _Section.points => Icons.stars_outlined,
     _Section.complaints => Icons.report_outlined,
     _Section.admin => Icons.admin_panel_settings_outlined,
   };
@@ -57,13 +74,20 @@ class _HomePageState extends State<HomePage> {
 
   List<_Section> get _sections => currentRole.value == Role.owner
       ? const [
-          _Section.orders,
+          _Section.order,
           _Section.points,
           _Section.menu,
           _Section.complaints,
           _Section.admin,
         ]
-      : const [_Section.orders, _Section.menu, _Section.reply];
+      : const [
+          _Section.order,
+          _Section.voucher,
+          _Section.menu,
+          _Section.reply,
+          _Section.account,
+          _Section.inventory,
+        ];
 
   void _releaseToReply(Complaint c) {
     final i = _sections.indexOf(_Section.reply);
@@ -80,7 +104,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _bodyFor(_Section s) => switch (s) {
-    _Section.orders => const OrderListScreen(),
+    _Section.order => const OrderListScreen(),
     _Section.menu => const MenuScreen(),
     _Section.reply => ReplyPage(
       draft: widget.draft,
@@ -93,7 +117,11 @@ class _HomePageState extends State<HomePage> {
       complaints: widget.complaints,
       onRelease: _releaseToReply,
     ),
-    _Section.points || _Section.admin => _ComingSoon(s.title),
+    _Section.admin => const AdminPage(),
+    _Section.voucher ||
+    _Section.account ||
+    _Section.inventory ||
+    _Section.points => _ComingSoon(s.title),
   };
 
   Widget _navIcon(_Section s) {
