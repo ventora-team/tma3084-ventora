@@ -72,7 +72,10 @@ class _HomePageState extends State<HomePage> {
   /// Set when a message comes back from Complaints, so it is not flagged again.
   bool _released = false;
 
-  List<_Section> get _sections => currentRole.value == Role.owner
+  bool get _ownerSide =>
+      currentRole.value == Role.owner || currentRole.value == Role.admin;
+
+  List<_Section> get _sections => _ownerSide
       ? const [
           _Section.order,
           _Section.points,
