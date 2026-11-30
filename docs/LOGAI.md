@@ -111,4 +111,34 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Target Feature / Module:** Activity log (FR-12, SRS Section 3.2.5): `supabase/migrations/20261129000100_activity_log.sql`
 - **AI Tool & Model Used:** Claude (chat assistant)
 - **Specification / Prompt Provided:** Asked how to create an owner-only activity log table with a single function for recording events, so the app cannot edit history (NFR-11), using the allowed event types from the SRS.
-- **AI Output Summary:** A migration with an `activity_log` table, a check on the allowed
+- **AI Output Summary:** A migration with an `activity_log` table, a check on the allowed event types, row-level security for owner-only reads, revoked direct writes, and a `log_event()` function that records the signed-in user's own action; the matching grants.
+- **Human Refinement & Debugging:**
+  - Checked the migration for the six expected statements (table, policy, two revokes, function, grant) before opening the PR.
+  - Caught a commit that reported an empty file; confirmed the file had 31 lines before pushing.
+  - Ran the dry run against the team project; it listed only this migration.
+  - Did not apply it until the PR was reviewed and approved.
+- **Verification & GitHub PR Link:**
+  - Dry run: lists only `20261129000100_activity_log.sql`.
+  - Migration applied: <pending until merged>
+  - PR: <https://github.com/ventora-team/tma3084-ventora/pull/36>
+  - Reviewer: <teammate name>
+
+## AI-007
+
+- **Date:** 30 Nov 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Owner-only staff server functions (FR-11, SRS Section 3.2.5): `supabase/functions/admin-set-active/`, `supabase/functions/admin-create-staff/`, `supabase/functions/_shared/owner.ts`
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked how to write two owner-only Supabase Edge Functions that deactivate or reactivate a staff account and create a staff account with the owner's password, using the caller's own token for the owner check, the service key for the writes, and the activity log for every change.
+- **AI Output Summary:** Draft functions following the existing gemini-test pattern (CORS, POST-only, database check before any work); a shared helper for the owner check and the caller id; unit tests for the refusal paths, the owner-deactivation block and the username and password rules; a rollback when the log write fails.
+- **Human Refinement & Debugging:**
+  - Caught a logging error in the first draft: the `log_event` call used the service key, where `auth.uid()` is null, so the log would have failed. Changed the functions to write to `activity_log` directly with the service key, and kept the table append-only for everyone else.
+  - Removed two empty placeholder functions that had been committed by mistake, before the PR was opened.
+  - Ran `deno test` for both functions (5 and 6 passed) after installing Deno.
+  - Kept the owner's own account from being deactivated, as the team agreed.
+- **Verification & GitHub PR Link:**
+  - `deno test --allow-env`: 11 passed (5 set-active, 6 create-staff).
+  - Live project: not yet tested; manual checks listed in the PR (create, deactivate, owner refusal, deactivated sign-in refused).
+  - Not deployed yet. Deploy after approval.
+  - PR: <[https://github.com/ventora-team/tma3084-ventora/pull/37]>
+  - Reviewer: <teammate name>
