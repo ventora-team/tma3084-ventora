@@ -111,7 +111,17 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Target Feature / Module:** Activity log (FR-12, SRS Section 3.2.5): `supabase/migrations/20261129000100_activity_log.sql`
 - **AI Tool & Model Used:** Claude (chat assistant)
 - **Specification / Prompt Provided:** Asked how to create an owner-only activity log table with a single function for recording events, so the app cannot edit history (NFR-11), using the allowed event types from the SRS.
-- **AI Output Summary:** A migration with an `activity_log` table, a check on the allowed
+- **AI Output Summary:** A migration with an `activity_log` table, a check on the allowed event types, row-level security for owner-only reads, revoked direct writes, and a `log_event()` function that records the signed-in user's own action; the matching grants.
+- **Human Refinement & Debugging:**
+  - Checked the migration for the six expected statements (table, policy, two revokes, function, grant) before opening the PR.
+  - Caught a commit that reported an empty file; confirmed the file had 31 lines before pushing.
+  - Ran the dry run against the team project; it listed only this migration.
+  - Did not apply it until the PR was reviewed and approved.
+- **Verification & GitHub PR Link:**
+  - Dry run: lists only `20261129000100_activity_log.sql`.
+  - Migration applied: <pending until merged>
+  - PR: <https://github.com/ventora-team/tma3084-ventora/pull/36>
+  - Reviewer: <teammate name>
 
 ## AI-007
 
