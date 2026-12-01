@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../menu/data/menu_repository.dart';
+
 /// Thrown when the AI gives no draft. The app then offers template replies (FR-AI-01).
 class AiUnavailable implements Exception {
   const AiUnavailable(this.reason);
@@ -16,12 +18,38 @@ class AiUnavailable implements Exception {
 
 typedef DraftReply = Future<String> Function(String question);
 
+final _currencyPattern = RegExp(
+  r'\b(?:RM|MYR)\s*\d+(?:[.,]\d+)?|\$\s*\d+(?:[.,]\d+)?',
+  caseSensitive: false,
+);
+final _financeTermPattern = RegExp(
+  r'\b(deposit|payment|paid|balance|total|price|refund)\b([^.\n]{0,20}?)\d+(?:[.,]\d+)?%?',
+  caseSensitive: false,
+);
+
+/// Removes financial numbers (currency, deposits, balances) before sending to AI (AI-02).
+String stripFinancialNumbers(String text) => text
+    .replaceAll(_currencyPattern, '[amount]')
+    .replaceAllMapped(_financeTermPattern, (m) => '${m[1]}${m[2]}[amount]');
+
 /// Asks the gemini-test Edge Function for a draft. The Gemini key stays in Supabase.
 Future<String> draftWithSupabase(String question) async {
   try {
+    final menuItems = await MenuRepository().fetchItems();
+    final menu = [
+      for (final item in menuItems)
+        {
+          'name': item.name,
+          'category': item.category,
+          'available': item.available,
+        },
+    ];
     final res = await Supabase.instance.client.functions
-        .invoke('gemini-test', body: {'question': question})
-        .timeout(const Duration(seconds: 25));
+        .invoke(
+          'gemini-test',
+          body: {'question': stripFinancialNumbers(question), 'menu': menu},
+        )
+        .timeout(const Duration(seconds: 10));
     final data = res.data;
     final draft = data is Map ? data['draft'] : null;
     if (draft is String && draft.trim().isNotEmpty) return draft.trim();
@@ -35,6 +63,21 @@ Future<String> draftWithSupabase(String question) async {
   } catch (_) {
     throw const AiUnavailable('network');
   }
+}
+
+/// Records AI reply approval in the owner's activity log (best-effort).
+Future<void> logAiApproval() async {
+  try {
+    await Supabase.instance.client
+        .rpc(
+          'log_event',
+          params: {
+            'p_type': 'ai_approval',
+            'p_summary': 'Approved AI reply draft',
+          },
+        )
+        .timeout(const Duration(seconds: 5));
+  } catch (_) {}
 }
 
 // shortcut: keyword list only (English and Malay), upgrade to an AI or rule check when FR-AI-02 is built fully.

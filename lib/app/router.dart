@@ -55,11 +55,13 @@ class HomePage extends StatefulWidget {
     required this.draft,
     required this.complaints,
     this.onSignOut,
+    this.onAiApproved,
   });
 
   final DraftReply draft;
   final ComplaintBox complaints;
   final VoidCallback? onSignOut;
+  final Future<void> Function()? onAiApproved;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -115,6 +117,7 @@ class _HomePageState extends State<HomePage> {
       message: _message,
       released: _released,
       onChecked: () => _released = false,
+      onApproved: widget.onAiApproved,
     ),
     _Section.complaints => ComplaintsPage(
       complaints: widget.complaints,

@@ -1,19 +1,31 @@
-import { assertEquals } from "jsr:@std/assert@1";
-import { extractText, handler } from "./index.ts";
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { extractText, formatMenuContext, handler, stripFinancialNumbers } from "./index.ts";
 
 Deno.env.set("SUPABASE_URL", "http://db");
 Deno.env.set("SUPABASE_ANON_KEY", "anon");
 
-// Fake network: is_staff answers `staff`, use_ai_quota answers `quota` (under the cap by default),
-// Gemini answers `gemini`. `calls` records every URL so tests can check Gemini was not asked.
+// Fake network: is_staff answers `staff`, use_ai_quota answers `quota`,
+// products answers `menu`, Gemini answers `gemini`.
 const calls: string[] = [];
-function fakeFetch(staff: Response, gemini?: Response, quota: Response | Error = new Response("true")) {
+const geminiBodies: string[] = [];
+function fakeFetch(
+  staff: Response,
+  gemini?: Response,
+  quota: Response | Error = new Response("true"),
+  menu: Response = new Response("[]"),
+) {
   const real = globalThis.fetch;
   calls.length = 0;
-  globalThis.fetch = ((url: string) => {
-    calls.push(String(url));
-    if (String(url).includes("is_staff")) return Promise.resolve(staff);
-    if (String(url).includes("use_ai_quota")) return quota instanceof Error ? Promise.reject(quota) : Promise.resolve(quota);
+  geminiBodies.length = 0;
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    const target = String(url);
+    calls.push(target);
+    if (target.includes("is_staff")) return Promise.resolve(staff);
+    if (target.includes("use_ai_quota")) {
+      return quota instanceof Error ? Promise.reject(quota) : Promise.resolve(quota);
+    }
+    if (target.includes("/rest/v1/products")) return Promise.resolve(menu);
+    if (init?.body) geminiBodies.push(String(init.body));
     return Promise.resolve(gemini!);
   }) as typeof fetch;
   return () => (globalThis.fetch = real);
@@ -24,6 +36,26 @@ const staffReq = (body = "{}") =>
 Deno.test("extractText joins parts and copes with empty answers", () => {
   assertEquals(extractText({ candidates: [{ content: { parts: [{ text: "Hi " }, { text: "there" }] } }] }), "Hi there");
   assertEquals(extractText({}), "");
+});
+
+Deno.test("stripFinancialNumbers redacts amounts and keeps cake details", () => {
+  assertEquals(
+    stripFinancialNumbers("I paid RM 50.00 deposit 30% for 6 inch chocolate cake on Saturday, balance 100"),
+    "I paid [amount] deposit [amount] for 6 inch chocolate cake on Saturday, balance [amount]",
+  );
+  assertEquals(
+    stripFinancialNumbers("Do you have 2 boxes of cupcakes?"),
+    "Do you have 2 boxes of cupcakes?",
+  );
+});
+
+Deno.test("formatMenuContext separates available and sold-out items", () => {
+  const text = formatMenuContext([
+    { name: "Pandan Cake", available: true, sizes: ["6 inch", "8 inch"] },
+    { name: "Limited Cake", available: false },
+  ]);
+  assertStringIncludes(text, "Available now: Pandan Cake (6 inch, 8 inch).");
+  assertStringIncludes(text, "Sold out / unavailable (do NOT offer): Limited Cake.");
 });
 
 Deno.test("no login token is refused", async () => {
@@ -60,22 +92,37 @@ Deno.test("Gemini failure becomes a template fallback message", async () => {
   } finally { restore(); }
 });
 
-Deno.test("staff gets a draft", async () => {
+Deno.test("staff gets a draft with menu context and redacted numbers", async () => {
   Deno.env.set("GEMINI_API_KEY", "test");
+  const menuRows = JSON.stringify([
+    { name: "Chocolate Cake", available: true, product_sizes: [{ label: "6 inch" }] },
+    { name: "Seasonal Tart", available: false, product_sizes: [] },
+  ]);
   const restore = fakeFetch(
     new Response("true"),
     new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Yes, we do!" }] } }] })),
+    new Response("true"),
+    new Response(menuRows),
   );
   try {
-    assertEquals((await (await handler(staffReq('{"question":"Chocolate?"}'))).json()).draft, "Yes, we do!");
+    const res = await handler(staffReq('{"question":"Already paid RM 30, got Chocolate Cake?"}'));
+    assertEquals((await res.json()).draft, "Yes, we do!");
+    assertStringIncludes(geminiBodies[0], "Available now: Chocolate Cake (6 inch).");
+    assertStringIncludes(geminiBodies[0], "Sold out / unavailable (do NOT offer): Seasonal Tart.");
+    assertStringIncludes(geminiBodies[0], "Already paid [amount], got Chocolate Cake?");
+    assertEquals(geminiBodies[0].includes("RM 30"), false);
   } finally { restore(); }
 });
 
 Deno.test("Gemini hang or network error becomes the template fallback", async () => {
   Deno.env.set("GEMINI_API_KEY", "test");
   const real = globalThis.fetch;
-  globalThis.fetch = ((url: string) =>
-    String(url).includes("/rpc/") ? Promise.resolve(new Response("true")) : Promise.reject(new DOMException("timed out", "TimeoutError"))) as typeof fetch;
+  globalThis.fetch = ((url: string) => {
+    const target = String(url);
+    if (target.includes("/rpc/")) return Promise.resolve(new Response("true"));
+    if (target.includes("/rest/v1/products")) return Promise.resolve(new Response("[]"));
+    return Promise.reject(new DOMException("timed out", "TimeoutError"));
+  }) as typeof fetch;
   try {
     const res = await handler(staffReq());
     assertEquals(res.status, 502);
