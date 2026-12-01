@@ -21,26 +21,29 @@ Future<void> main() async {
 
 Future<void> signInWithUsername(String username, String password) async {
   final auth = Supabase.instance.client.auth;
-  final res = await auth.signInWithPassword(
-    email: '${username.trim().toLowerCase()}@mawarcake.example.com',
-    password: password,
-  );
-  final userId = res.user!.id;
-  final row = await Supabase.instance.client
-      .from('profiles')
-      .select('role, active')
-      .eq('id', userId)
-      .single();
-
-  if (row['active'] != true) {
+  try {
+    final res = await auth.signInWithPassword(
+      email: '${username.trim().toLowerCase()}@mawarcake.example.com',
+      password: password,
+    );
+    final row = await Supabase.instance.client
+        .from('profiles')
+        .select('role, active')
+        .eq('id', res.user!.id)
+        .single();
+    if (row['active'] != true) {
+      throw Exception('inactive account');
+    }
+    currentRole.value = switch (row['role']) {
+      'owner' => Role.owner,
+      'admin' => Role.admin,
+      _ => Role.staff,
+    };
+  } catch (_) {
+    // Any failure, including an inactive account, ends the session at once.
     await auth.signOut();
-    throw Exception('inactive account');
+    rethrow;
   }
-  currentRole.value = switch (row['role']) {
-    'owner' => Role.owner,
-    'admin' => Role.admin,
-    _ => Role.staff,
-  };
 }
 
 class MawarApp extends StatelessWidget {
