@@ -1,5 +1,6 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { blockedReason, handler } from "./index.ts";
+import { blockedReason, handler, needsRevoke } from "./index.ts";
+
 
 Deno.test("OPTIONS answers with CORS headers", async () => {
   const res = await handler(new Request("http://localhost/", { method: "OPTIONS" }));
@@ -30,4 +31,9 @@ Deno.test("the owner account cannot be deactivated", () => {
 Deno.test("the owner can stay active, and staff can be deactivated", () => {
   assertEquals(blockedReason("owner", true), null);
   assertEquals(blockedReason("staff", false), null);
+});
+
+Deno.test("a deactivation revokes sessions, a reactivation does not", () => {
+  assertEquals(needsRevoke(false), true);
+  assertEquals(needsRevoke(true), false);
 });
