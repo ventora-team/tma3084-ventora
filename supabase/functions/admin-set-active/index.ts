@@ -6,6 +6,11 @@ export function blockedReason(role: string, active: boolean): string | null {
   return role === "owner" && !active ? "The owner account cannot be deactivated" : null;
 }
 
+// Only a deactivation needs its sessions ended. Reactivation does not.
+export function needsRevoke(active: boolean): boolean {
+  return !active;
+}
+
 // Deactivates or reactivates a staff account. Owner or admin only.
 export async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -48,6 +53,15 @@ export async function handler(req: Request): Promise<Response> {
     // No change without a log entry: put the account back as it was.
     await admin.from("profiles").update({ active: !active }).eq("id", userId);
     return json({ error: "Could not record the change, so nothing was changed" }, 500);
+  }
+
+  // Last step: the change is recorded, so now end any open sessions for a deactivated account.
+  if (needsRevoke(active)) {
+    const revoked = await admin.auth.admin.signOut(userId, "global");
+    if (revoked.error) {
+      // Deactivated and logged, but a session may still be open: say so, so it can be retried.
+      return json({ error: "Deactivated, but open sessions could not be ended. Try again." }, 500);
+    }
   }
 
   return json({ ok: true, username: target.username, active });
