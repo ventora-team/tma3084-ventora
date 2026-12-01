@@ -142,3 +142,19 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Not deployed yet. Deploy after approval.
   - PR: <[https://github.com/ventora-team/tma3084-ventora/pull/37]>
   - Reviewer: <teammate name>
+
+## AI-008
+
+- **Date:** 1 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** Persistent complaints storage, network Retry on handover, and owner complaints list details (FR-AI-02, Issue #12): `supabase/migrations/20261201000000_complaints.sql`, `lib/features/complaints/`, `lib/features/ai/presentation/reply_page.dart`, `lib/main.dart`, `lib/app/router.dart`
+- **AI Tool & Model Used:** Antigravity, Gemini
+- **Specification / Prompt Provided:** Continue Nasriq's assigned part with FR-AI-02 persistence: replace the in-memory Demo 1 complaint list with a Supabase `complaints` table and RLS (staff can insert new complaints only; only owner/admin can read, update, or release), show who flagged each complaint (AI or staff name), flagged time, status (`New` / `Handled`), handled time, filters, and keep the customer message on screen with a `Retry` button when saving fails instead of falling back to an AI draft.
+- **AI Output Summary:** SQL migration `20261201000000_complaints.sql` with `complaints` table and RLS policies; `ComplaintStore` interface with `MemoryComplaintStore` and `SupabaseComplaintStore`; updated `ComplaintBox` async operations (`load`, `add`, `markHandled`, `release`); updated `ReplyPage` complaint error + `Retry` state; updated `ComplaintsPage` with `All`/`New`/`Handled` filters, timestamps, staff/AI flagger label, `handled_at`, and load/update error handling; unit and widget tests in `test/widget_test.dart`.
+- **Human Refinement & Debugging:**
+  - Removed `.select()` after `.insert()` in `SupabaseComplaintStore.add` so staff `INSERT`-only RLS does not fail trying to read back the inserted row.
+  - Added named foreign-key constraints (`complaints_flagged_by_fkey`, `complaints_handled_by_fkey`) so PostgREST joins to `profiles` resolve unambiguously.
+  - Updated existing widget test assertions to match the new `Flagged by AI` label and async `markHandled` completion.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test` run on branch `feature/FR-AI-02-complaints`.
+  - Live migration apply and PR pending.

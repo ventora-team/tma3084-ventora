@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app/session.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/ai/data/ai_service.dart';
+import 'features/complaints/data/supabase_complaint_store.dart';
 import 'features/complaints/domain/complaint_box.dart';
 import 'app/router.dart';
 import 'core/theme/theme.dart';
@@ -16,7 +17,7 @@ const supabaseKey = 'sb_publishable_vRkxG31woLGV4b4GakiGGw_zWkYL-Uk';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
-  runApp(MawarApp(complaints: ComplaintBox()));
+  runApp(MawarApp(complaints: ComplaintBox(store: SupabaseComplaintStore())));
 }
 
 Future<void> signInWithUsername(String username, String password) async {
@@ -65,6 +66,7 @@ class MawarApp extends StatelessWidget {
                 draft: draftWithSupabase,
                 complaints: complaints,
                 onSignOut: () async {
+                  complaints.clearLocal();
                   currentRole.value = Role.staff;
                   await auth.signOut();
                 },

@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/complaint_box.dart';
 
-class ComplaintsPage extends StatelessWidget {
+enum _ComplaintFilter { all, open, handled }
+
+class ComplaintsPage extends StatefulWidget {
   const ComplaintsPage({
     super.key,
     required this.complaints,
@@ -13,59 +15,206 @@ class ComplaintsPage extends StatelessWidget {
   final ValueChanged<Complaint> onRelease;
 
   @override
+  State<ComplaintsPage> createState() => _ComplaintsPageState();
+}
+
+class _ComplaintsPageState extends State<ComplaintsPage> {
+  _ComplaintFilter _filter = _ComplaintFilter.all;
+  final Set<Complaint> _updating = {};
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(widget.complaints.load);
+  }
+
+  List<Complaint> _filtered(List<Complaint> items) => switch (_filter) {
+    _ComplaintFilter.all => items,
+    _ComplaintFilter.open =>
+      items.where((c) => c.status == ComplaintStatus.newComplaint).toList(),
+    _ComplaintFilter.handled =>
+      items.where((c) => c.status == ComplaintStatus.handled).toList(),
+  };
+
+  Future<void> _markHandled(Complaint c) async {
+    setState(() => _updating.add(c));
+    try {
+      await widget.complaints.markHandled(c);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not mark complaint as handled. Try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _updating.remove(c));
+    }
+  }
+
+  static String _formatTime(DateTime dt) {
+    final d = dt.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return ListenableBuilder(
-      listenable: complaints,
+      listenable: widget.complaints,
       builder: (context, _) {
-        if (complaints.items.isEmpty) {
-          return const Center(child: Text('No complaints.'));
+        final box = widget.complaints;
+        if (box.loading && box.items.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
         }
+        if (box.loadError != null && box.items.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    box.loadError!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: box.load,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final visible = _filtered(box.items);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            for (final c in complaints.items)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
                     children: [
-                      Row(
-                        children: [
-                          Chip(
-                            label: Text(
-                              c.status == ComplaintStatus.newComplaint
-                                  ? 'New'
-                                  : 'Handled',
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            c.byHand ? 'Flagged by staff' : 'Flagged by app',
-                          ),
-                        ],
+                      ChoiceChip(
+                        label: const Text('All'),
+                        selected: _filter == _ComplaintFilter.all,
+                        onSelected: (_) =>
+                            setState(() => _filter = _ComplaintFilter.all),
                       ),
-                      const SizedBox(height: 8),
-                      Text(c.message),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          if (c.status == ComplaintStatus.newComplaint)
-                            FilledButton(
-                              onPressed: () => complaints.markHandled(c),
-                              child: const Text('Mark handled'),
-                            ),
-                          TextButton(
-                            onPressed: () => onRelease(c),
-                            child: const Text('Release to reply flow'),
-                          ),
-                        ],
+                      ChoiceChip(
+                        label: const Text('New'),
+                        selected: _filter == _ComplaintFilter.open,
+                        onSelected: (_) =>
+                            setState(() => _filter = _ComplaintFilter.open),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Handled'),
+                        selected: _filter == _ComplaintFilter.handled,
+                        onSelected: (_) =>
+                            setState(() => _filter = _ComplaintFilter.handled),
                       ),
                     ],
                   ),
                 ),
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: box.loading ? null : box.load,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            if (box.loading) const LinearProgressIndicator(),
+            if (box.loadError != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      box.loadError!,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                  TextButton(onPressed: box.load, child: const Text('Retry')),
+                ],
               ),
+            ],
+            const SizedBox(height: 12),
+            if (visible.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: Text('No complaints.')),
+              )
+            else
+              for (final c in visible)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Chip(
+                              label: Text(
+                                c.status == ComplaintStatus.newComplaint
+                                    ? 'New'
+                                    : 'Handled',
+                              ),
+                            ),
+                            Text(c.flaggedByLabel),
+                            Text(
+                              _formatTime(c.at),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(c.message),
+                        if (c.status == ComplaintStatus.handled &&
+                            c.handledAt != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'Handled at ${_formatTime(c.handledAt!)}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            if (c.status == ComplaintStatus.newComplaint)
+                              FilledButton(
+                                onPressed: _updating.contains(c)
+                                    ? null
+                                    : () => _markHandled(c),
+                                child: Text(
+                                  _updating.contains(c)
+                                      ? 'Saving...'
+                                      : 'Mark handled',
+                                ),
+                              ),
+                            TextButton(
+                              onPressed: _updating.contains(c)
+                                  ? null
+                                  : () => widget.onRelease(c),
+                              child: const Text('Release to reply flow'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
           ],
         );
       },
