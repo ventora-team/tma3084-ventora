@@ -147,7 +147,7 @@ class _HomePageState extends State<HomePage> {
         final tab = _tab < sections.length ? _tab : 0;
         return Scaffold(
           appBar: AppBar(
-            title: Text(sections[tab].title),
+            title: Text(sections[tab].title, overflow: TextOverflow.ellipsis),
             actions: [
               if (widget.onSignOut != null)
                 IconButton(
