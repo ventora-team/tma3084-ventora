@@ -65,6 +65,7 @@ class MawarApp extends StatelessWidget {
             : HomePage(
                 draft: draftWithSupabase,
                 complaints: complaints,
+                onAiApproved: logAiApproval,
                 onSignOut: () async {
                   complaints.clearLocal();
                   currentRole.value = Role.staff;

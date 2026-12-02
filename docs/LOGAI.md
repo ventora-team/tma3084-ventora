@@ -156,5 +156,20 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Added named foreign-key constraints (`complaints_flagged_by_fkey`, `complaints_handled_by_fkey`) so PostgREST joins to `profiles` resolve unambiguously.
   - Updated existing widget test assertions to match the new `Flagged by AI` label and async `markHandled` completion.
 - **Verification & GitHub PR Link:**
-  - `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test` run on branch `feature/FR-AI-02-complaints`.
-  - Live migration apply and PR pending.
+  - `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test` passed on branch `feature/FR-AI-02-complaints`.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/40 (reviewer: `TheCruelz`)
+
+## AI-009
+
+- **Date:** 1 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** FR-AI-01 full flow: menu/availability context, financial number redaction, 10 s timeout, and `ai_approval` logging (`supabase/functions/gemini-test/`, `lib/features/ai/`, `lib/app/router.dart`, `lib/main.dart`)
+- **AI Tool & Model Used:** Antigravity, Gemini
+- **Specification / Prompt Provided:** Finish FR-AI-01 (Issue #11) acceptance criteria: include current available/sold-out menu items in the Gemini prompt without prices, strip financial numbers (currency amounts, deposits, payments, balances) before sending to AI, enforce a 10-second timeout budget (NFR-01), and record `ai_approval` events via `log_event()` when staff tap "Approve and copy".
+- **AI Output Summary:** Added `stripFinancialNumbers` and `formatMenuContext` plus Supabase `products` fetch (and sanitized `body.menu` fallback) and 7.5 s Gemini timeout in `gemini-test/index.ts`; added client-side `stripFinancialNumbers`, `MenuRepository` availability payload (no prices), 10 s timeout, and `logAiApproval()` in `ai_service.dart`; wired `onApproved` / `onAiApproved` in `ReplyPage`, `HomePage`, and `main.dart`; added Deno and Flutter tests.
+- **Human Refinement & Debugging:**
+  - Read `products` from Supabase first and fall back to `MenuRepository` names/availability only if `products` is empty, so local menu availability toggles work while `MenuScreen` is still in-memory.
+  - Made `logAiApproval()` best-effort so clipboard copy always succeeds even on a slow or offline network.
+- **Verification & GitHub PR Link:**
+  - `deno test --allow-env supabase/functions/gemini-test`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test` passed on branch `feature/FR-AI-01-full-flow`.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/41 (reviewer: `TheCruelz`)

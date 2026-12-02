@@ -2,18 +2,21 @@
 
 Owner: Nasriq (backend and AI). Covers the tasks from 14 Nov: tables, username login, public QR menu, Gemini test call.
 
-Live project: `mawar-cake-house` (free plan, Singapore), https://pdnhqcjlyszohoxnxzeg.supabase.co , in Nasriq's Supabase organization. All migrations up to 14 Nov are applied; the 18 Nov daily cap (`20261118000000_ai_daily_cap.sql`) is not applied yet. Ask Nasriq to invite you to the organization if you need the dashboard.
+Live project: `mawar-cake-house` (free plan, Singapore), https://pdnhqcjlyszohoxnxzeg.supabase.co , in Nasriq's Supabase organization. All migrations through `20261129000100_activity_log.sql` are applied; ask Nasriq or Adam for dashboard access if needed.
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `supabase/migrations/20261114000000_core_tables.sql` | Tables for users (`profiles`), menu (`products`, `product_sizes`), orders (`orders`, `order_items`) and points (`points_ledger`, `points_balance`), with access rules |
-| `supabase/migrations/20261114000100_public_menu.sql` | The read-only `public_menu` view for the QR page |
-| `supabase/migrations/20261114000200_security_fixes.sql` | Fixes from the Supabase security advisor |
-| `supabase/migrations/20261114000300_payment_methods.sql`, `..._000400_payment_methods_wireframe.sql` | Payment options follow the wireframe: `cash`, `qr` (covers e-wallets), `card`. Not confirmed with the client yet |
-| `supabase/migrations/20261118000000_ai_daily_cap.sql` | Shared daily AI cap: `ai_usage` counter table and `use_ai_quota()` (100 requests a day for the whole shop, SRS AI-10) |
-| `supabase/functions/gemini-test/` | One Gemini test call, key kept in Supabase secrets |
+| `supabase/migrations/20261114042351_core_tables.sql` | Tables for users (`profiles`), menu (`products`, `product_sizes`), orders (`orders`, `order_items`) and points (`points_ledger`, `points_balance`), with access rules |
+| `supabase/migrations/20261114042355_public_menu.sql` | The read-only `public_menu` view for the QR page |
+| `supabase/migrations/20261114042448_security_fixes.sql` | Fixes from the Supabase security advisor |
+| `supabase/migrations/20261114055735_payment_methods.sql`, `...060134_payment_methods_wireframe.sql` | Payment options follow the wireframe: `cash`, `qr` (covers e-wallets), `card`. Not confirmed with the client yet |
+| `supabase/migrations/20261120055354_ai_daily_cap.sql` | Shared daily AI cap: `ai_usage` counter table and `use_ai_quota()` (100 requests a day for the whole shop, SRS AI-10) |
+| `supabase/migrations/20261129000000_admin_role.sql` | `admin` role sharing owner-level RLS via `is_owner()`, single-owner index, and role change guard |
+| `supabase/migrations/20261129000100_activity_log.sql` | Append-only `activity_log` table (owner-readable) and `log_event()` RPC |
+| `supabase/functions/gemini-test/` | AI reply draft Edge Function (`is_staff`, `use_ai_quota`, menu context, financial number redaction, key in Supabase secrets) |
+| `supabase/functions/admin-create-staff/`, `admin-set-active/` | Owner/admin staff account creation and activation/deactivation with activity logging |
 
 Money is stored in sen (`6000` = RM 60.00) so totals never round wrong.
 
@@ -95,18 +98,19 @@ Answer: `{"question": "...", "draft": "..."}`. If Gemini fails or the daily limi
 
 **Daily cap:** the whole shop shares 100 AI requests a day (SRS Table 11, AI-10), well under Gemini's free tier. Before calling Gemini the function asks the database `use_ai_quota()`, which adds one to today's count and says no once 100 are used. Then the answer is 502 with `"reason": "daily_limit"`, so the app can show the templates. "Today" is shop time (Kuching, UTC+8): the count starts again at midnight. If the count cannot be checked, the function also sends staff to the templates instead of calling Gemini. To change the number, edit `100` in a new migration that replaces `use_ai_quota()`. Today's count: `select * from ai_usage order by day desc;` in the SQL editor.
 
-Browser calls (the Flutter web build) work too: the function answers the browser's OPTIONS pre-check and sends CORS headers. Any site may call it, which is safe because every POST still needs an active staff member's own login token. Deployed 19 Nov (version 8, without the daily cap): checked live that the pre-check answers 200 with the CORS headers, and the public key or no login still get 401.
+Browser calls (the Flutter web build) work too: the function answers the browser's OPTIONS pre-check and sends CORS headers. Any site may call it, which is safe because every POST still needs an active staff member's own login token. Deployed version 9 on 20 Nov has both the daily cap and CORS; the `FR-AI-01` branch adds menu availability context (`products` table without prices, or `body.menu` fallback), `stripFinancialNumbers()` redaction (SRS AI-02), and a 7.5 s Gemini timeout (10 s app timeout per NFR-01).
 
-It uses the fixed model `gemini-3.5-flash-lite` (about 1.5 s per reply). Do not use `gemini-flash-latest`: on 17 Nov it moved to a newer, slower model that hung for free-tier keys. Time limits: 5 s for the staff check, 20 s for Gemini, after which the app gets the "use a template reply" answer.
+It uses the fixed model `gemini-3.5-flash-lite` (about 1.5 s per reply). Do not use `gemini-flash-latest`: on 17 Nov it moved to a newer, slower model that hung for free-tier keys. Time limits: 3 s for staff/quota checks, 2 s for menu lookup, 7.5 s for Gemini, after which the app gets the "use a template reply" answer.
 
 ## How this was tested
 
-- `deno test --allow-env` in `supabase/functions/gemini-test` (11 tests, Gemini, the staff check and the cap check are faked).
+- `deno test --allow-env` in `supabase/functions/gemini-test` (14 tests; Gemini, staff check, quota check, and menu query are faked).
 - Daily cap (18 Nov): all migrations run in PGlite with Supabase's default table rights, checking: requests 1 to 100 pass and 101 is refused, the count stops at 100, a new day starts again, inactive accounts are refused without using the count, the public key cannot call it, and signed-in users can neither read nor reset the counter.
-- The five migrations were run in an in-memory Postgres (PGlite) with a stand-in for Supabase's `auth` schema, checking: the trigger makes profiles, duplicate usernames fail, not-logged-in users see only `public_menu`, staff add orders but cannot delete them or change points, expired points do not count, staff cannot make themselves owner.
-- On the live project: the security advisor (only the two intended warnings left) and the public menu calls above. Tested live on 14 Nov: username login (`nasriq`) and a real Gemini draft through `gemini-test`.
+- The migrations were run in an in-memory Postgres (PGlite) with a stand-in for Supabase's `auth` schema, checking: the trigger makes profiles, duplicate usernames fail, not-logged-in users see only `public_menu`, staff add orders but cannot delete them or change points, expired points do not count, staff cannot make themselves owner.
+- On the live project: the security advisor (only the two intended warnings left) and the public menu calls above. Tested live on 14 Nov and 20 Nov: username login and real Gemini drafts through `gemini-test`.
 
 ## Left for later
 
-- Vouchers (stack with points), inventory batches, complaints table, activity log.
-- Points are not matched to the earn rows they use up, so if earned points expire after part of them was redeemed the balance can show too low. Fine for Demo 1.
+- Vouchers (stack with points), inventory batches.
+- Complaints table (`20261201000000_complaints.sql` on `feature/FR-AI-02-complaints`, pending merge and live apply).
+- Points are not matched to the earn rows they use up, so if earned points expire after part of them was redeemed the balance can show too low.

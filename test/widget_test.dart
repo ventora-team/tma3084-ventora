@@ -31,8 +31,12 @@ class _FailingAddOnceStore extends MemoryComplaintStore {
   }
 }
 
-Widget app(DraftReply draft, ComplaintBox box) => MaterialApp(
-  home: HomePage(draft: draft, complaints: box),
+Widget app(
+  DraftReply draft,
+  ComplaintBox box, {
+  Future<void> Function()? onAiApproved,
+}) => MaterialApp(
+  home: HomePage(draft: draft, complaints: box, onAiApproved: onAiApproved),
 );
 
 Future<String> fakeAi(String q) async => 'Yes, we have pandan cake today!';
@@ -86,8 +90,24 @@ void main() {
     expect(const AiUnavailable('network').message, contains('template'));
   });
 
-  testWidgets('question gets an AI draft that staff can edit', (t) async {
+  test('stripFinancialNumbers redacts currency and deposit numbers', () {
+    expect(
+      stripFinancialNumbers(
+        'Paid RM 50 deposit 30% for 6 inch cake, balance 70',
+      ),
+      'Paid [amount] deposit [amount] for 6 inch cake, balance [amount]',
+    );
+    expect(
+      stripFinancialNumbers('Do you have 2 boxes of pandan cupcakes?'),
+      'Do you have 2 boxes of pandan cupcakes?',
+    );
+  });
+
+  testWidgets('question gets an AI draft that staff can edit and log', (
+    t,
+  ) async {
     String? copied;
+    var approvedCalls = 0;
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
       (call) async {
@@ -97,15 +117,25 @@ void main() {
         return null;
       },
     );
-    await start(t, app(fakeAi, ComplaintBox()));
+    await start(
+      t,
+      app(
+        fakeAi,
+        ComplaintBox(),
+        onAiApproved: () async {
+          approvedCalls++;
+        },
+      ),
+    );
     await paste(t, 'Do you have pandan cake?');
     await t.tap(find.text('Draft reply'));
     await t.pumpAndSettle();
     expect(find.text('Yes, we have pandan cake today!'), findsOneWidget);
     await t.enterText(find.byType(TextField).last, 'Yes, pandan is ready!');
     await tapText(t, 'Approve and copy');
-    await t.pump();
+    await t.pumpAndSettle();
     expect(copied, 'Yes, pandan is ready!');
+    expect(approvedCalls, 1);
     expect(find.text('Copied. Paste it to the customer.'), findsOneWidget);
   });
 

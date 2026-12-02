@@ -12,6 +12,7 @@ class ReplyPage extends StatefulWidget {
     required this.message,
     required this.released,
     required this.onChecked,
+    this.onApproved,
   });
 
   final DraftReply draft;
@@ -19,6 +20,7 @@ class ReplyPage extends StatefulWidget {
   final TextEditingController message;
   final bool released;
   final VoidCallback onChecked;
+  final Future<void> Function()? onApproved;
 
   @override
   State<ReplyPage> createState() => _ReplyPageState();
@@ -112,6 +114,7 @@ class _ReplyPageState extends State<ReplyPage> {
 
   Future<void> _approve() async {
     await Clipboard.setData(ClipboardData(text: _reply.text));
+    await widget.onApproved?.call();
     if (!mounted) return;
     _say('Copied. Paste it to the customer.');
   }
