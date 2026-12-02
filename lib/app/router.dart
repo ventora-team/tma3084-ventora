@@ -92,18 +92,29 @@ class _HomePageState extends State<HomePage> {
           _Section.inventory,
         ];
 
-  void _releaseToReply(Complaint c) {
+  Future<void> _releaseToReply(Complaint c) async {
     final i = _sections.indexOf(_Section.reply);
     if (i < 0) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Reply is a staff tab.')));
       return;
     }
-    setState(() {
-      _message.text = widget.complaints.release(c);
-      _released = true;
-      _tab = i;
-    });
+    try {
+      final text = await widget.complaints.release(c);
+      if (!mounted) return;
+      setState(() {
+        _message.text = text;
+        _released = true;
+        _tab = i;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not release complaint. Try again.'),
+        ),
+      );
+    }
   }
 
   Widget _bodyFor(_Section s) => switch (s) {
