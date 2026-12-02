@@ -7,6 +7,30 @@ import 'package:mawar_cake_house/app/router.dart';
 import 'package:mawar_cake_house/app/session.dart';
 import 'package:mawar_cake_house/features/auth/presentation/login_screen.dart';
 
+class _FailingAddOnceStore extends MemoryComplaintStore {
+  bool failAdd = true;
+  bool failLoad = false;
+  bool failMarkHandled = false;
+
+  @override
+  Future<List<Complaint>> fetchAll() async {
+    if (failLoad) throw Exception('offline');
+    return super.fetchAll();
+  }
+
+  @override
+  Future<Complaint?> add(String message, {required bool byHand}) async {
+    if (failAdd) throw Exception('offline');
+    return super.add(message, byHand: byHand);
+  }
+
+  @override
+  Future<DateTime> markHandled(Complaint complaint) async {
+    if (failMarkHandled) throw Exception('offline');
+    return super.markHandled(complaint);
+  }
+}
+
 Widget app(
   DraftReply draft,
   ComplaintBox box, {
@@ -47,6 +71,18 @@ void main() {
     expect(looksLikeComplaint('Kek saya rosak'), isTrue);
     expect(looksLikeComplaint('Do you have pandan cake on Saturday?'), isFalse);
     expect(looksLikeComplaint('Can I collect it later?'), isFalse);
+  });
+
+  test('complaint label names AI or staff member', () {
+    expect(
+      Complaint('Bad cake', byHand: false).flaggedByLabel,
+      'Flagged by AI',
+    );
+    expect(
+      Complaint('Late', byHand: true, flaggedByName: 'Siti').flaggedByLabel,
+      'Flagged by Siti',
+    );
+    expect(Complaint('Late', byHand: true).flaggedByLabel, 'Flagged by staff');
   });
 
   test('daily limit has its own message', () {
@@ -103,13 +139,11 @@ void main() {
     expect(find.text('Copied. Paste it to the customer.'), findsOneWidget);
   });
 
-  testWidgets('AI down shows templates, tapping one fills the draft', (
+  testWidgets('AI down shows templates, and staff can still flag by hand', (
     t,
   ) async {
-    await start(
-      t,
-      app((_) async => throw const AiUnavailable('network'), ComplaintBox()),
-    );
+    final box = ComplaintBox();
+    await start(t, app((_) async => throw const AiUnavailable('network'), box));
     await paste(t, 'Do you have pandan cake?');
     await t.tap(find.text('Draft reply'));
     await t.pumpAndSettle();
@@ -117,6 +151,11 @@ void main() {
     await tapText(t, templateReplies.first);
     await t.pump();
     expect(find.text('Approve and copy'), findsOneWidget);
+
+    await tapText(t, 'Mark as complaint');
+    await t.pumpAndSettle();
+    expect(box.items.length, 1);
+    expect(box.items.single.byHand, isTrue);
   });
 
   testWidgets('complaint skips the AI and goes to the Complaints page', (
@@ -141,12 +180,91 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Complaints').last);
     await t.pumpAndSettle();
-    expect(find.text('New'), findsOneWidget);
-    expect(find.text('Flagged by app'), findsOneWidget);
+    expect(find.text('Flagged by AI'), findsOneWidget);
+    expect(find.text('Mark handled'), findsOneWidget);
     await t.tap(find.text('Mark handled'));
-    await t.pump();
-    expect(find.text('Handled'), findsOneWidget);
+    await t.pumpAndSettle();
     expect(box.newCount, 0);
+    expect(find.textContaining('Handled at '), findsOneWidget);
+  });
+
+  testWidgets(
+    'failed complaint save keeps message on screen with Retry and no AI draft',
+    (t) async {
+      var aiCalls = 0;
+      final store = _FailingAddOnceStore();
+      final box = ComplaintBox(store: store);
+      await start(
+        t,
+        app((q) {
+          aiCalls++;
+          return fakeAi(q);
+        }, box),
+      );
+
+      await paste(t, 'My cake was spoiled');
+      await t.tap(find.text('Draft reply'));
+      await t.pumpAndSettle();
+
+      expect(aiCalls, 0);
+      expect(box.items, isEmpty);
+      expect(find.text('My cake was spoiled'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Approve and copy'), findsNothing);
+
+      store.failAdd = false;
+      await t.tap(find.text('Retry'));
+      await t.pumpAndSettle();
+
+      expect(box.items.length, 1);
+      expect(box.items.single.message, 'My cake was spoiled');
+      expect(find.text('My cake was spoiled'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+    },
+  );
+
+  testWidgets('owner complaints page handles load and update failures', (
+    t,
+  ) async {
+    final store = _FailingAddOnceStore()
+      ..failAdd = false
+      ..failLoad = true
+      ..failMarkHandled = true;
+    await store.add('Cake arrived melted', byHand: false);
+    final box = ComplaintBox(store: store);
+
+    currentRole.value = Role.owner;
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    await t.pumpWidget(app(fakeAi, box));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Complaints').last);
+    await t.pumpAndSettle();
+
+    expect(find.text('Retry'), findsOneWidget);
+    store.failLoad = false;
+    await t.tap(find.text('Retry'));
+    await t.pumpAndSettle();
+
+    expect(find.text('Cake arrived melted'), findsOneWidget);
+    await t.tap(find.text('Mark handled'));
+    await t.pumpAndSettle();
+    expect(box.newCount, 1);
+    expect(
+      find.text('Could not mark complaint as handled. Try again.'),
+      findsOneWidget,
+    );
+
+    store.failMarkHandled = false;
+    await t.tap(find.text('Mark handled'));
+    await t.pumpAndSettle();
+    expect(box.newCount, 0);
+
+    await t.tap(find.text('New').first);
+    await t.pumpAndSettle();
+    expect(find.text('No complaints.'), findsOneWidget);
   });
 
   testWidgets(

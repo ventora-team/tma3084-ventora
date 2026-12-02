@@ -31,28 +31,52 @@ class _ReplyPageState extends State<ReplyPage> {
   bool _busy = false;
   bool _hasDraft = false;
   String? _aiError;
+  String? _complaintError;
+  bool? _pendingComplaintByHand;
+
+  @override
+  void dispose() {
+    _reply.dispose();
+    super.dispose();
+  }
 
   void _say(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  void _handOver({required bool byHand}) {
-    if (widget.message.text.trim().isEmpty) {
+  Future<void> _handOver({required bool byHand}) async {
+    final question = widget.message.text.trim();
+    if (question.isEmpty) {
       _say("Paste the customer's message first.");
       return;
     }
-    widget.complaints.add(widget.message.text.trim(), byHand: byHand);
-    widget.message.clear();
     setState(() {
+      _busy = true;
       _hasDraft = false;
       _aiError = null;
+      _complaintError = null;
       _reply.clear();
     });
-    _say(
-      byHand
-          ? "Sent to the owner's Complaints page. No AI reply."
-          : "This looks like a complaint, so it went to the owner's "
-                'Complaints page. No AI reply.',
-    );
+    try {
+      await widget.complaints.add(question, byHand: byHand);
+      if (!mounted) return;
+      widget.message.clear();
+      setState(() => _pendingComplaintByHand = null);
+      _say(
+        byHand
+            ? "Sent to the owner's Complaints page. No AI reply."
+            : "This looks like a complaint, so it went to the owner's "
+                  'Complaints page. No AI reply.',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _complaintError =
+            'Could not save complaint. Check your connection and try again.';
+        _pendingComplaintByHand = byHand;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _draft() async {
@@ -62,13 +86,15 @@ class _ReplyPageState extends State<ReplyPage> {
       return;
     }
     if (!widget.released && looksLikeComplaint(question)) {
-      _handOver(byHand: false);
+      await _handOver(byHand: false);
       return;
     }
     widget.onChecked();
     setState(() {
       _busy = true;
       _aiError = null;
+      _complaintError = null;
+      _pendingComplaintByHand = null;
     });
     try {
       _reply.text = await widget.draft(question);
@@ -128,6 +154,33 @@ class _ReplyPageState extends State<ReplyPage> {
           ],
         ),
         if (_busy) const LinearProgressIndicator(),
+        if (_complaintError != null) ...[
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _complaintError!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _handOver(
+                            byHand: _pendingComplaintByHand ?? true,
+                          ),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (_aiError != null) ...[
           const SizedBox(height: 16),
           Text(_aiError!, style: TextStyle(color: theme.colorScheme.error)),
