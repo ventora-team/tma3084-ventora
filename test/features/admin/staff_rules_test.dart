@@ -1,4 +1,4 @@
-﻿import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:mawar_cake_house/features/admin/domain/staff_rules.dart';
 
 void main() {
@@ -37,6 +37,51 @@ void main() {
 
     test('allows a new username', () {
       expect(usernameTaken('faqrullah', ['nasriq', 'habib']), isFalse);
+    });
+  });
+
+  group('visibleStaff', () {
+    test('leaves out the owner account', () {
+      final rows = <Map<String, dynamic>>[
+        {'username': 'owner', 'role': 'owner', 'active': true},
+        {'username': 'nasriq', 'role': 'staff', 'active': true},
+      ];
+      expect(visibleStaff(rows).map((r) => r['username']).toList(), ['nasriq']);
+    });
+  });
+
+  group('countActive', () {
+    test('counts only active rows', () {
+      final rows = <Map<String, dynamic>>[
+        {'active': true},
+        {'active': false},
+        {'active': true},
+      ];
+      expect(countActive(rows), 2);
+    });
+  });
+
+  group('initialsOf', () {
+    test('takes the first two letters in capitals', () {
+      expect(initialsOf('nasriq'), 'NA');
+    });
+
+    test('handles a one-letter name', () {
+      expect(initialsOf('a'), 'A');
+    });
+  });
+
+  group('displayName', () {
+    test('marks inactive accounts', () {
+      expect(displayName('habib', true), 'habib');
+      expect(displayName('habib', false), 'habib (inactive)');
+    });
+  });
+
+  group('dropdownRole', () {
+    test('keeps assignable roles and falls back to staff', () {
+      expect(dropdownRole('admin'), 'admin');
+      expect(dropdownRole('owner'), 'staff');
     });
   });
 }

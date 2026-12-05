@@ -11,18 +11,27 @@ import 'package:mawar_cake_house/features/admin/domain/staff_rules.dart';
 /// - admin-create-staff returns HTTP 409 for a duplicate username
 /// - admin-set-role and admin-reset-password are not deployed yet (handoff item 3)
 class StaffRolesPage extends StatefulWidget {
-  const StaffRolesPage({super.key, required this.isOwner});
+  const StaffRolesPage({
+    super.key,
+    required this.isOwner,
+    this.loadStaff,
+    this.invoke,
+  });
 
   final bool isOwner;
+
+  /// Test hook: replaces the Supabase read. Null in the app.
+  final Future<List<Map<String, dynamic>>> Function()? loadStaff;
+
+  /// Test hook: replaces the edge function call. Null in the app.
+  final Future<void> Function(String fn, Map<String, dynamic> body)? invoke;
 
   @override
   State<StaffRolesPage> createState() => _StaffRolesPageState();
 }
 
 class _StaffRolesPageState extends State<StaffRolesPage> {
-  final _supabase = Supabase.instance.client;
-
-  static const _assignableRoles = ['staff', 'admin'];
+  SupabaseClient get _supabase => Supabase.instance.client;
 
   List<Map<String, dynamic>> _all = [];
   bool _loading = true;
@@ -36,8 +45,7 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
   final _resetConfirm = TextEditingController();
 
   /// Everyone except the locked owner account.
-  List<Map<String, dynamic>> get _staff =>
-      _all.where((s) => s['role'] != 'owner').toList();
+  List<Map<String, dynamic>> get _staff => visibleStaff(_all);
 
   @override
   void initState() {
@@ -60,16 +68,22 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<List<Map<String, dynamic>>> _fetchRows() async {
+    if (widget.loadStaff != null) return widget.loadStaff!();
+    final rows = await _supabase
+        .from('profiles')
+        .select('id, username, role, active')
+        .order('username');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
   Future<void> _load() async {
     setState(() => _error = null);
     try {
-      final rows = await _supabase
-          .from('profiles')
-          .select('id, username, role, active')
-          .order('username');
+      final rows = await _fetchRows();
       if (!mounted) return;
       setState(() {
-        _all = List<Map<String, dynamic>>.from(rows);
+        _all = rows;
         if (_resetId != null && !_staff.any((s) => s['id'] == _resetId)) {
           _resetId = null;
         }
@@ -90,7 +104,11 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
   ) async {
     setState(() => _busy = true);
     try {
-      await _supabase.functions.invoke(fn, body: body);
+      if (widget.invoke != null) {
+        await widget.invoke!(fn, body);
+      } else {
+        await _supabase.functions.invoke(fn, body: body);
+      }
       return null;
     } on FunctionException catch (e) {
       final details = e.details;
@@ -241,7 +259,6 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
   }
 
   Widget _statCards() {
-    final active = _staff.where((s) => s['active'] == true).length;
     return Row(
       children: [
         Expanded(
@@ -249,7 +266,10 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: _StatCard(label: 'Active accounts', value: active),
+          child: _StatCard(
+            label: 'Active accounts',
+            value: countActive(_staff),
+          ),
         ),
       ],
     );
@@ -279,7 +299,6 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
     final username = (row['username'] as String?) ?? '';
     final role = (row['role'] as String?) ?? 'staff';
     final active = row['active'] == true;
-    final initials = username.length >= 2 ? username.substring(0, 2) : username;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -294,14 +313,14 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
             CircleAvatar(
               radius: 16,
               child: Text(
-                initials.toUpperCase(),
+                initialsOf(username),
                 style: const TextStyle(fontSize: 12),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                active ? username : '$username (inactive)',
+                displayName(username, active),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: active ? null : Colors.grey),
               ),
@@ -311,9 +330,9 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
               child: widget.isOwner
                   ? DropdownButton<String>(
                       isExpanded: true,
-                      value: _assignableRoles.contains(role) ? role : 'staff',
+                      value: dropdownRole(role),
                       items: [
-                        for (final r in _assignableRoles)
+                        for (final r in assignableRoles)
                           DropdownMenuItem(value: r, child: Text(r)),
                       ],
                       onChanged: _busy
