@@ -2,7 +2,6 @@
 
 final _usernameRule = RegExp(r'^[a-z0-9_]{3,30}$');
 
-
 const minPasswordLength = 8;
 
 /// The first problem with a staff username, or null if it is fine.

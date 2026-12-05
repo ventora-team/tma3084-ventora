@@ -130,10 +130,7 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
       _snack(uProblem);
       return;
     }
-    if (usernameTaken(
-      u,
-      _all.map((s) => (s['username'] as String?) ?? ''),
-    )) {
+    if (usernameTaken(u, _all.map((s) => (s['username'] as String?) ?? ''))) {
       _snack('Username already exists.');
       return;
     }
@@ -258,7 +255,7 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
     );
   }
 
-Widget _directoryCard() {
+  Widget _directoryCard() {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
