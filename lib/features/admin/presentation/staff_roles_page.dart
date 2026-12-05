@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:mawar_cake_house/features/admin/domain/staff_rules.dart';
 
 /// Staff & Roles (SRS FR-11, SCR-15, SCR-17). Owner and admin can open it.
 /// Only the owner can change roles. The owner account is not listed here.
@@ -22,7 +23,6 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
   final _supabase = Supabase.instance.client;
 
   static const _assignableRoles = ['staff', 'admin'];
-  static final _usernameRule = RegExp(r'^[a-z0-9_]{3,30}$');
 
   List<Map<String, dynamic>> _all = [];
   bool _loading = true;
@@ -124,18 +124,25 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
   Future<void> _register() async {
     final u = _newUsername.text.trim();
     final p = _newPassword.text;
-    if (!_usernameRule.hasMatch(u)) {
-      _snack('Username: 3 to 30 lowercase letters, numbers or _.');
+
+    final uProblem = usernameProblem(u);
+    if (uProblem != null) {
+      _snack(uProblem);
       return;
     }
-    if (_all.any((s) => s['username'] == u)) {
+    if (usernameTaken(
+      u,
+      _all.map((s) => (s['username'] as String?) ?? ''),
+    )) {
       _snack('Username already exists.');
       return;
     }
-    if (p.length < 8) {
-      _snack('Password must be at least 8 characters.');
+    final pProblem = passwordProblem(p);
+    if (pProblem != null) {
+      _snack(pProblem);
       return;
     }
+
     final err = await _call('admin-create-staff', {
       'username': u,
       'password': p,
@@ -156,10 +163,17 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
       return;
     }
     final p = _resetNew.text;
-    if (p.length < 8 || p != _resetConfirm.text) {
-      _snack('Passwords must be at least 8 characters and match.');
+
+    final pProblem = passwordProblem(p);
+    if (pProblem != null) {
+      _snack(pProblem);
       return;
     }
+    if (p != _resetConfirm.text) {
+      _snack('Passwords must match.');
+      return;
+    }
+
     // Needs admin-reset-password (handoff item 3). Fails until deployed.
     final err = await _call('admin-reset-password', {
       'user_id': id,
@@ -244,7 +258,7 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
     );
   }
 
-  Widget _directoryCard() {
+Widget _directoryCard() {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
