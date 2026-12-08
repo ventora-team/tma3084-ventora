@@ -31,11 +31,10 @@ class _MenuScreenState extends State<MenuScreen> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        SizedBox(
-          height: 56,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
             children: [
               for (final f in _filters)
                 Padding(
@@ -155,11 +154,23 @@ class _MenuCard extends StatelessWidget {
                 Expanded(child: _InfoBox(label: 'PRICE: $price')),
               ],
             ),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Switch(value: item.available, onChanged: onToggle),
-                Text(item.available ? 'Available' : 'Not available'),
-                const Spacer(),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Switch(value: item.available, onChanged: onToggle),
+                    Flexible(
+                      child: Text(
+                        item.available ? 'Available' : 'Not available',
+                      ),
+                    ),
+                  ],
+                ),
                 OutlinedButton(onPressed: onEdit, child: const Text('Edit')),
               ],
             ),

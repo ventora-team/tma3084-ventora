@@ -84,24 +84,49 @@ class _OrderCard extends StatelessWidget {
         : order.allergyNote.isEmpty
         ? 'No allergy'
         : 'Allergy: ${order.allergyNote}';
+    final theme = Theme.of(context);
     return Card(
-      child: ListTile(
-        isThreeLine: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        title: Text('${order.id} · ${order.customer}'),
-        subtitle: Text(
-          'Pickup ${p.day}/${p.month}/${p.year}\n'
-          'Deposit ${order.deposit.toStringAsFixed(2)} · '
-          'Balance ${order.balance.toStringAsFixed(2)}\n'
-          '$allergy',
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            _StatusPill(status: order.status),
-            Text(order.total.toStringAsFixed(2)),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${order.id} · ${order.customer}',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pickup ${p.day}/${p.month}/${p.year}\n'
+                      'Deposit ${order.deposit.toStringAsFixed(2)} · '
+                      'Balance ${order.balance.toStringAsFixed(2)}\n'
+                      '$allergy',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _StatusPill(status: order.status),
+                  const SizedBox(height: 4),
+                  Text(order.total.toStringAsFixed(2)),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
