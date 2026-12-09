@@ -142,7 +142,7 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
 - **Build / Version:** `develop` (`c78be7f`, PR #46)
 - **Device / Android Version:** Windows 11 (`flutter test --coverage`, `360x780` at `2.0x` text scale)
 - **Test File / Function:** `test/features/accessibility_test.dart`, `lib/core/theme/theme.dart`
-- **LOGAI Entry No.:** AI-011
+- **LOGAI Entry No.:** AI-012
 - **Test Objective:** Verify WCAG AA contrast (`>= 4.5:1`), semantic/tooltip labels on primary controls, and zero overflow at `200%` text scaling.
 - **Preconditions:** PR #46 merged into `develop` (`c78be7f`).
 - **Test Steps:**

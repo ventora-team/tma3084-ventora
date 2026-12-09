@@ -85,7 +85,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - CI on the refactor PR: format, analyze, tests and coverage passed.
   - PR: [https://github.com/ventora-team/tma3084-ventora/pull/29] (reviewer: `<teammate name>`)
 
-  ## AI-005
+## AI-005
 
 - **Date:** 29 Nov 2026
 - **Owner:** Adam Zackery (Team Leader)
@@ -197,6 +197,37 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 ## AI-011
 
 - **Date:** 9 Dec 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Staff & Roles screen restyle, owner-only account removal, Activity Log screen, and admin tab layout (FR-11, FR-12, SRS Section 3.2.5): `lib/features/admin/presentation/staff_roles_page.dart`, `lib/features/admin/presentation/admin_page.dart`, `lib/features/admin/presentation/activity_log_page.dart`, `supabase/functions/admin-delete-staff/index.ts`, `.gitignore`
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked for a Flutter staff list that shows each name with role and activate/deactivate controls, matching a team mockup; an owner-only remove that deletes the login account through an Edge Function; a read-only Activity Log screen; a phone layout for the Admin tab with the portal header and section tabs; and step-by-step Git commands to commit, push and open a pull request against `develop`.
+- **AI Output Summary:** Full rewrites of the staff page and Admin page; a new Activity Log page that reads the latest 100 `activity_log` rows; a new `admin-delete-staff` Edge Function (owner only, blocks removing the owner or yourself, deletes the auth user first, then writes the log); a `.gitignore` line for `supabase/.temp/`; a PR description and checklist wording.
+- **Human Refinement & Debugging:**
+  - Build failed twice from pasted partial edits (a leftover block after the new method, then an unmatched bracket). Replaced the whole file each time instead of patching it.
+  - The staff names did not show on the phone. Diagnosed as the name being squeezed by the row's buttons; moved the controls to a second line.
+  - The restyle broke three widget tests: the registration fields were moved above reset password, so the tests' position-based finders hit the wrong fields, and the heading text changed casing. Restored the original section order and heading text rather than editing the tests.
+  - Fixed a CI lint failure (`unnecessary_underscores`) in the Activity Log page.
+  - Checked the `pubspec.lock` diff before committing: only transitive package versions changed (`listen`, `meta`, `test_api`), so it was left out.
+  - Corrected an AI suggestion to use `echo` for `.gitignore`, which can write UTF-16 in Windows PowerShell; used `Add-Content -Encoding utf8` instead.
+  - Checked the staged file list before committing: no Windows generated files and no `supabase/.temp/`.
+  - Checked the branch history and recent PRs before choosing the base branch; the branch was cut from `develop`, so the PR targets `develop`, not `main`.
+- **Verification & GitHub PR Link:**
+  - `supabase functions deploy admin-delete-staff` to the team project: deployed.
+  - Android emulator (`emulator-5556`): staff names and controls display correctly after the layout fix.
+  - Owner remove of `testuser2`: successful.
+  - Activity Log screen shows the removal entry: done.
+  - `dart format --output=none --set-exit-if-changed lib test`: 0 changed (29 files).
+  - `flutter analyze`: no issues.
+  - `flutter test`: 38 passed, 1 skipped (release-to-reply, pending team decision).
+  - `flutter test test/features/admin/staff_roles_page_test.dart`: all passed.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/47
+  - Reviewer: Boci0 (requested)
+
+---
+
+## AI-012
+
+- **Date:** 9 Dec 2026
 - **Owner:** Nasriq (Backend and AI)
 - **Target Feature / Module:** Release APK `INTERNET` permission, `SUS-T01` accessibility fixes (`WCAG 2.2 AA`, `200%` text scaling, tooltip labels), and M3 docs sync (`android/app/src/main/AndroidManifest.xml`, `lib/core/theme/theme.dart`, `lib/features/auth/presentation/login_screen.dart`, `lib/features/orders/presentation/order_list_screen.dart`, `lib/features/menu/presentation/menu_screen.dart`, `lib/features/ai/presentation/reply_page.dart`, `test/features/accessibility_test.dart`, `docs/`)
 - **AI Tool & Model Used:** Antigravity, Gemini
@@ -207,4 +238,4 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Checked contrast ratios (`5.46:1` button, `5.38:1` hint) and `360x780` `200%`-scale layout on all 5 primary screens.
 - **Verification & GitHub PR Link:**
   - `dart format --output=none --set-exit-if-changed .`, `flutter analyze --no-pub`, `flutter test --no-pub --coverage` (`56` passed, `1` skipped, `75.19%` line coverage `909/1209`), and `deno test` (`26` passed) green on `develop` (`c78be7f`).
-  - PRs: https://github.com/ventora-team/tma3084-ventora/pull/45 (`1cb7a57`), https://github.com/ventora-team/tma3084-ventora/pull/46 (`c78be7f`), reviewed by `TheCruelz`; docs sync on `docs/m3-sync-logs`.
+  - PRs: https://github.com/ventora-team/tma3084-ventora/pull/45 (`1cb7a57`), https://github.com/ventora-team/tma3084-ventora/pull/46 (`c78be7f`), reviewed by `TheCruelz`; docs sync in PR #48.

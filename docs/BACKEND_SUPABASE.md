@@ -17,7 +17,7 @@ Live project: `mawar-cake-house` (free plan, Singapore), https://pdnhqcjlyszohox
 | `supabase/migrations/20261129000100_activity_log.sql` | Append-only `activity_log` table (owner-readable) and `log_event()` RPC |
 | `supabase/migrations/20261201000000_complaints.sql` | `complaints` table (staff `INSERT`-only RLS; owner/admin `SELECT`/`UPDATE`/`DELETE`) |
 | `supabase/functions/gemini-test/` | AI reply draft Edge Function (`is_staff`, `use_ai_quota`, menu context, financial number redaction, 7.5 s timeout, key in Supabase secrets; v11 `ACTIVE`) |
-| `supabase/functions/admin-create-staff/`, `admin-set-active/` | Owner/admin staff account creation and activation/deactivation with activity logging |
+| `supabase/functions/admin-create-staff/`, `admin-set-active/`, `admin-delete-staff/` | Owner/admin staff account creation, activation/deactivation, and removal with activity logging |
 
 Money is stored in sen (`6000` = RM 60.00) so totals never round wrong.
 

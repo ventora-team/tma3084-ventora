@@ -3,13 +3,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mawar_cake_house/features/admin/domain/staff_rules.dart';
 
 /// Staff & Roles (SRS FR-11, SCR-15, SCR-17). Owner and admin can open it.
-/// Only the owner can change roles. The owner account is not listed here.
+/// Only the owner can change roles or remove accounts. The owner account is not listed.
 ///
 /// Verify against the repo before relying on it:
 /// - profiles columns: id, username, role, active
 /// - request keys for admin-set-active and admin-create-staff
 /// - admin-create-staff returns HTTP 409 for a duplicate username
 /// - admin-set-role and admin-reset-password are not deployed yet (handoff item 3)
+/// - admin-delete-staff is deployed (owner only)
 class StaffRolesPage extends StatefulWidget {
   const StaffRolesPage({
     super.key,
@@ -139,6 +140,35 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
     if (err != null) _snack(err);
   }
 
+  Future<void> _confirmRemove(Map<String, dynamic> row) async {
+    final username = (row['username'] as String?) ?? '';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Remove $username?'),
+        content: const Text(
+          'This permanently deletes the login account. It cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    final err = await _call('admin-delete-staff', {
+      'user_id': row['id'],
+    }, 'Could not remove account.');
+    if (err != null) _snack(err);
+  }
+
   Future<void> _register() async {
     final u = _newUsername.text.trim();
     final p = _newPassword.text;
@@ -220,17 +250,6 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Staff & Roles',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  Text(
-                    'Manage employees and access permissions',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 16),
-                  _statCards(),
-                  const SizedBox(height: 16),
                   _directoryCard(),
                   const SizedBox(height: 16),
                   _resetCard(),
@@ -258,24 +277,8 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
     );
   }
 
-  Widget _statCards() {
-    return Row(
-      children: [
-        Expanded(
-          child: _StatCard(label: 'Total staff', value: _staff.length),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _StatCard(
-            label: 'Active accounts',
-            value: countActive(_staff),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _directoryCard() {
+    final theme = Theme.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -283,8 +286,15 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
+              'STAFF REGISTRATION AND MANAGEMENT',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
               'Staff members (${_staff.length})',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: theme.textTheme.titleSmall,
             ),
             const SizedBox(height: 12),
             if (_staff.isEmpty) const Text('No staff yet.'),
@@ -299,103 +309,87 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
     final username = (row['username'] as String?) ?? '';
     final role = (row['role'] as String?) ?? 'staff';
     final active = row['active'] == true;
+    final colors = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          border: Border.all(color: Theme.of(context).dividerColor),
+          border: Border.all(color: colors.outline),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 16,
-              child: Text(
-                initialsOf(username),
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                displayName(username, active),
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: active ? null : Colors.grey),
-              ),
-            ),
-            SizedBox(
-              width: 120,
-              child: widget.isOwner
-                  ? DropdownButton<String>(
-                      isExpanded: true,
-                      value: dropdownRole(role),
-                      items: [
-                        for (final r in assignableRoles)
-                          DropdownMenuItem(value: r, child: Text(r)),
-                      ],
-                      onChanged: _busy
-                          ? null
-                          : (v) {
-                              if (v != null && v != role) _setRole(row, v);
-                            },
-                    )
-                  : Text(role),
-            ),
-            TextButton(
-              onPressed: _busy ? null : () => _setActive(row, !active),
-              child: Text(active ? 'Deactivate' : 'Reactivate'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _resetCard() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Reset password',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            DropdownButton<String>(
-              isExpanded: true,
-              hint: const Text('Choose a staff member'),
-              value: _resetId,
-              items: [
-                for (final s in _staff)
-                  DropdownMenuItem(
-                    value: s['id'] as String,
-                    child: Text((s['username'] as String?) ?? ''),
+            // Top line: avatar, name, and Remove (owner only).
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 16,
+                  child: Text(
+                    initialsOf(username),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    displayName(username, active),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: active
+                          ? colors.onSurface
+                          : colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                if (widget.isOwner)
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: colors.error),
+                    onPressed: _busy ? null : () => _confirmRemove(row),
+                    child: const Text('Remove'),
                   ),
               ],
-              onChanged: _busy ? null : (v) => setState(() => _resetId = v),
             ),
             const SizedBox(height: 8),
-            TextField(
-              controller: _resetNew,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'New password'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _resetConfirm,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Confirm new password',
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _busy ? null : _resetPassword,
-              child: const Text('Confirm'),
+            // Bottom line: role and activate/deactivate.
+            Row(
+              children: [
+                Expanded(
+                  child: widget.isOwner
+                      ? InputDecorator(
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              isExpanded: true,
+                              value: dropdownRole(role),
+                              items: [
+                                for (final r in assignableRoles)
+                                  DropdownMenuItem(value: r, child: Text(r)),
+                              ],
+                              onChanged: _busy
+                                  ? null
+                                  : (v) {
+                                      if (v != null && v != role) {
+                                        _setRole(row, v);
+                                      }
+                                    },
+                            ),
+                          ),
+                        )
+                      : Text('Role: $role'),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: _busy ? null : () => _setActive(row, !active),
+                  child: Text(active ? 'Deactivate' : 'Reactivate'),
+                ),
+              ],
             ),
           ],
         ),
@@ -411,26 +405,30 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Staff registration',
-              style: Theme.of(context).textTheme.titleMedium,
+              'STAFF REGISTRATION',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             TextField(
               controller: _newUsername,
               decoration: const InputDecoration(
-                labelText: 'New staff username',
+                labelText: 'New Staff Username',
                 hintText: 'a-z, 0-9, _ (3 to 30)',
+                border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: _newPassword,
               obscureText: true,
               decoration: const InputDecoration(
-                labelText: 'New staff password',
+                labelText: 'New Staff Password',
+                hintText: 'At least 8 characters',
+                border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             FilledButton(
               onPressed: _busy ? null : _register,
               child: const Text('Register New Staff'),
@@ -440,26 +438,64 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
       ),
     );
   }
-}
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({required this.label, required this.value});
-
-  final String label;
-  final int value;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+  Widget _resetCard() {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(label, style: text.bodySmall),
-            const SizedBox(height: 4),
-            Text('$value', style: text.headlineMedium),
+            Text(
+              'RESET PASSWORD',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 16),
+            InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Staff member',
+                border: OutlineInputBorder(),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  hint: const Text('Choose a staff member'),
+                  value: _resetId,
+                  items: [
+                    for (final s in _staff)
+                      DropdownMenuItem(
+                        value: s['id'] as String,
+                        child: Text((s['username'] as String?) ?? ''),
+                      ),
+                  ],
+                  onChanged: _busy ? null : (v) => setState(() => _resetId = v),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _resetNew,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'New password',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _resetConfirm,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Confirm new password',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _busy ? null : _resetPassword,
+              child: const Text('Confirm'),
+            ),
           ],
         ),
       ),
