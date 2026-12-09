@@ -328,4 +328,101 @@ void main() {
     expect(used, 'siti');
     expect(find.text('Wrong username or password.'), findsOneWidget);
   });
+
+  testWidgets(
+    'reply page asks for message when blank and shows daily limit message',
+    (t) async {
+      await start(
+        t,
+        app(
+          (_) async => throw const AiUnavailable('daily_limit'),
+          ComplaintBox(),
+        ),
+      );
+
+      await t.tap(find.text('Draft reply'));
+      await t.pumpAndSettle();
+      expect(find.text("Paste the customer's message first."), findsOneWidget);
+
+      await paste(t, 'Do you have pandan cake?');
+      await t.tap(find.text('Draft reply'));
+      await t.pumpAndSettle();
+      expect(
+        find.text("Today's 100 AI drafts are used up. Use a template reply."),
+        findsOneWidget,
+      );
+
+      await tapText(t, templateReplies[1]);
+      await t.pump();
+      expect(find.text('Approve and copy'), findsOneWidget);
+    },
+  );
+
+  testWidgets('complaints page Handled filter shows handled items only', (
+    t,
+  ) async {
+    final store = MemoryComplaintStore();
+    final open = await store.add('Open issue', byHand: false);
+    final done = await store.add('Resolved issue', byHand: true);
+    await store.markHandled(done!);
+    final box = ComplaintBox(store: store);
+
+    currentRole.value = Role.owner;
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    await t.pumpWidget(app(fakeAi, box));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Complaints').last);
+    await t.pumpAndSettle();
+
+    expect(find.text('Open issue'), findsOneWidget);
+    expect(find.text('Resolved issue'), findsOneWidget);
+
+    await t.tap(find.text('Handled').first);
+    await t.pumpAndSettle();
+    expect(open!.status, ComplaintStatus.newComplaint);
+    expect(find.text('Open issue'), findsNothing);
+    expect(find.text('Resolved issue'), findsOneWidget);
+    expect(find.text('Mark handled'), findsNothing);
+  });
+
+  testWidgets(
+    'owner release shows staff-tab message and sign out triggers callback',
+    (t) async {
+      final store = MemoryComplaintStore();
+      await store.add('Late pickup', byHand: false);
+      final box = ComplaintBox(store: store);
+      var signedOut = 0;
+
+      currentRole.value = Role.owner;
+      t.view.physicalSize = const Size(800, 2400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+
+      await t.pumpWidget(
+        MaterialApp(
+          home: HomePage(
+            draft: fakeAi,
+            complaints: box,
+            onSignOut: () => signedOut++,
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      expect(find.text('1'), findsOneWidget);
+      await t.tap(find.text('Complaints').last);
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('Release to reply flow'));
+      await t.pumpAndSettle();
+      expect(find.text('Reply is a staff tab.'), findsOneWidget);
+
+      await t.tap(find.byTooltip('Sign out'));
+      await t.pumpAndSettle();
+      expect(signedOut, 1);
+    },
+  );
 }
