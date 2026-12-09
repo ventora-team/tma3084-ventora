@@ -252,9 +252,9 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
                 children: [
                   _directoryCard(),
                   const SizedBox(height: 16),
-                  _registerCard(),
-                  const SizedBox(height: 16),
                   _resetCard(),
+                  const SizedBox(height: 16),
+                  _registerCard(),
                 ],
               ),
             ),
@@ -293,7 +293,7 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Staff Members (${_staff.length})',
+              'Staff members (${_staff.length})',
               style: theme.textTheme.titleSmall,
             ),
             const SizedBox(height: 12),

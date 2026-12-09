@@ -173,3 +173,31 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Verification & GitHub PR Link:**
   - `deno test --allow-env supabase/functions/gemini-test`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test` passed on branch `feature/FR-AI-01-full-flow`.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/41 (reviewer: `TheCruelz`)
+
+
+## AI-010
+
+- **Date:** 9 Dec 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Staff & Roles screen restyle, owner-only account removal, Activity Log screen, and admin tab layout (FR-11, FR-12, SRS Section 3.2.5): `lib/features/admin/presentation/staff_roles_page.dart`, `lib/features/admin/presentation/admin_page.dart`, `lib/features/admin/presentation/activity_log_page.dart`, `supabase/functions/admin-delete-staff/index.ts`, `.gitignore`
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked for a Flutter staff list that shows each name with role and activate/deactivate controls, matching a team mockup; an owner-only remove that deletes the login account through an Edge Function; a read-only Activity Log screen; a phone layout for the Admin tab with the portal header and section tabs; and step-by-step Git commands to commit, push and open a pull request against `develop`.
+- **AI Output Summary:** Full rewrites of the staff page and Admin page; a new Activity Log page that reads the latest 100 `activity_log` rows; a new `admin-delete-staff` Edge Function (owner only, blocks removing the owner or yourself, deletes the auth user first, then writes the log); a `.gitignore` line for `supabase/.temp/`; a PR description and checklist wording.
+- **Human Refinement & Debugging:**
+  - Build failed twice from pasted partial edits (a leftover block after the new method, then an unmatched bracket). Replaced the whole file each time instead of patching it.
+  - The staff names did not show on the phone. Diagnosed as the name being squeezed by the row's buttons; moved the controls to a second line.
+  - Checked the `pubspec.lock` diff before committing: only transitive package versions changed (`listen`, `meta`, `test_api`), so it was left out.
+  - Corrected an AI suggestion to use `echo` for `.gitignore`, which can write UTF-16 in Windows PowerShell; used `Add-Content -Encoding utf8` instead.
+  - Checked the staged file list before committing: five files, no Windows generated files and no `supabase/.temp/`.
+  - Checked the branch history and recent PRs before choosing the base branch; the branch was cut from `develop`, so the PR targets `develop`, not `main`.
+- **Verification & GitHub PR Link:**
+  - `supabase functions deploy admin-delete-staff` to the team project: deployed.
+  - Android emulator (`emulator-5556`): staff names and controls display correctly after the layout fix.
+  - Owner remove of `testuser2`: <sucessful>
+  - Activity Log screen shows the removal entry: <done>
+    - `dart format --output=none --set-exit-if-changed .`: 0 changes
+  - `flutter analyze`: no issues
+  - `flutter test`: 38 passed, 1 skipped (release-to-reply, pending team decision)
+  - `flutter test test/features/admin/staff_roles_page_test.dart`: all passed
+  - PR: <[PR link](https://github.com/ventora-team/tma3084-ventora/pull/47)>
+  - Reviewer: <teammate name>
