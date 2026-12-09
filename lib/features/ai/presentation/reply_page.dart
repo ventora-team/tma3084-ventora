@@ -136,22 +136,32 @@ class _ReplyPageState extends State<ReplyPage> {
           ),
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _busy ? null : _draft,
-                icon: const Icon(Icons.auto_awesome),
-                label: Text(_busy ? 'Drafting...' : 'Draft reply'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            OutlinedButton.icon(
+        Builder(
+          builder: (context) {
+            final draftBtn = FilledButton.icon(
+              onPressed: _busy ? null : _draft,
+              icon: const Icon(Icons.auto_awesome),
+              label: Text(_busy ? 'Drafting...' : 'Draft reply'),
+            );
+            final complaintBtn = OutlinedButton.icon(
               onPressed: _busy ? null : () => _handOver(byHand: true),
               icon: const Icon(Icons.flag_outlined),
               label: const Text('Mark as complaint'),
-            ),
-          ],
+            );
+            if (MediaQuery.textScalerOf(context).scale(14) > 19) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [draftBtn, const SizedBox(height: 8), complaintBtn],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: draftBtn),
+                const SizedBox(width: 12),
+                complaintBtn,
+              ],
+            );
+          },
         ),
         if (_busy) const LinearProgressIndicator(),
         if (_complaintError != null) ...[

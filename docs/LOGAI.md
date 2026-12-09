@@ -85,7 +85,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - CI on the refactor PR: format, analyze, tests and coverage passed.
   - PR: [https://github.com/ventora-team/tma3084-ventora/pull/29] (reviewer: `<teammate name>`)
 
-  ## AI-005
+## AI-005
 
 - **Date:** 29 Nov 2026
 - **Owner:** Adam Zackery (Team Leader)
@@ -174,7 +174,25 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `deno test --allow-env supabase/functions/gemini-test`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test` passed on branch `feature/FR-AI-01-full-flow`.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/41 (reviewer: `TheCruelz`)
 
+---
+
 ## AI-010
+
+- **Date:** 8 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** M3/M4 test suite expansion, test/defect logs, and user manual draft (`test/features/ai/ai_service_test.dart`, `test/features/complaints/complaint_box_test.dart`, `test/widget_test.dart`, `docs/LOGTEST.md`, `docs/LOGD.md`, `docs/USER_MANUAL.md`)
+- **AI Tool & Model Used:** Antigravity, Gemini
+- **Specification / Prompt Provided:** Fast-track Nasriq's M3 and M4 deliverables on a clean branch off `develop`: expand Flutter tests past the 50-test / 60%-coverage course threshold, populate `docs/LOGTEST.md` and `docs/LOGD.md` with verified tests and resolved defects, and draft `docs/USER_MANUAL.md` for `v1.0.0`.
+- **AI Output Summary:** Added 15 new unit and widget tests (`ai_service_test.dart`, `complaint_box_test.dart`, and 3 `widget_test.dart` cases covering blank input, daily limit fallback, `Handled` filter, owner release snackbar, and sign-out callback); populated `docs/LOGTEST.md` (`TC-NAS-01`..`04`) and `docs/LOGD.md` (`DEF-001`..`006`); drafted `docs/USER_MANUAL.md`.
+- **Human Refinement & Debugging:**
+  - Kept the existing skipped `release to reply` test untouched after verifying `router.dart` only renders `Reply` on staff tabs and `Complaints` on owner/admin tabs, testing the live owner snackbar (`Reply is a staff tab.`) instead.
+  - Only marked executed local/live tests as `Pass` in `docs/LOGTEST.md`; left the 20-question `test-ai-quality.ps1` and live authenticated RLS tests as `Not Run`.
+- **Verification & GitHub PR Link:**
+  - `deno test --allow-env` across `gemini-test`, `admin-create-staff`, and `admin-set-active`: 26 passed (14 + 6 + 6).
+  - `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test --coverage`: 0 format/analyze issues, 53 passed, 1 skipped, 72.85% line coverage (`864/1186` lines).
+  - PR: `<pending PR on feature/m3-m4-tests-and-docs>` (reviewer: `TheCruelz`)
+
+## AI-011
 
 - **Date:** 9 Dec 2026
 - **Owner:** Adam Zackery (Team Leader)
