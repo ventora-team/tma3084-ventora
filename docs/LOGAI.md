@@ -190,4 +190,21 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Verification & GitHub PR Link:**
   - `deno test --allow-env` across `gemini-test`, `admin-create-staff`, and `admin-set-active`: 26 passed (14 + 6 + 6).
   - `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test --coverage`: 0 format/analyze issues, 53 passed, 1 skipped, 72.85% line coverage (`864/1186` lines).
-  - PR: `<pending PR on feature/m3-m4-tests-and-docs>` (reviewer: `TheCruelz`)
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/44 (merged `83826a1`, reviewed by `TheCruelz`)
+
+---
+
+## AI-011
+
+- **Date:** 9 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** Release APK `INTERNET` permission, `SUS-T01` accessibility fixes (`WCAG 2.2 AA`, `200%` text scaling, tooltip labels), and M3 docs sync (`android/app/src/main/AndroidManifest.xml`, `lib/core/theme/theme.dart`, `lib/features/auth/presentation/login_screen.dart`, `lib/features/orders/presentation/order_list_screen.dart`, `lib/features/menu/presentation/menu_screen.dart`, `lib/features/ai/presentation/reply_page.dart`, `test/features/accessibility_test.dart`, `docs/`)
+- **AI Tool & Model Used:** Antigravity, Gemini
+- **Specification / Prompt Provided:** Fix release APK network login failure (`INTERNET` permission), fix all `SUS-T01` contrast/label/`200%` text-scale overflow failures with regression tests, and update `LOGTEST.md`, `LOGD.md`, `LOGAI.md`, and `BACKEND_SUPABASE.md` to match merged `develop`.
+- **AI Output Summary:** Added `android.permission.INTERNET` to main `AndroidManifest.xml` (PR #45); added accessible `kOnPink` and `#6B5F5B` hint colors, password visibility tooltip, and `200%`-scale scroll/wrapping layouts plus `accessibility_test.dart` (PR #46); synced M3 test, defect, and backend docs.
+- **Human Refinement & Debugging:**
+  - Verified live release APK login, `0.038 MB` 10-min session data, `251 ms` cold start, and offline `Retry` on `vivo V2507A` (Android 16) before logging results.
+  - Checked contrast ratios (`5.46:1` button, `5.38:1` hint) and `360x780` `200%`-scale layout on all 5 primary screens.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed .`, `flutter analyze --no-pub`, `flutter test --no-pub --coverage` (`56` passed, `1` skipped, `75.19%` line coverage `909/1209`), and `deno test` (`26` passed) green on `develop` (`c78be7f`).
+  - PRs: https://github.com/ventora-team/tma3084-ventora/pull/45 (`1cb7a57`), https://github.com/ventora-team/tma3084-ventora/pull/46 (`c78be7f`), reviewed by `TheCruelz`; docs sync on `docs/m3-sync-logs`.
