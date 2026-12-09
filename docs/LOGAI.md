@@ -174,7 +174,6 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `deno test --allow-env supabase/functions/gemini-test`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test` passed on branch `feature/FR-AI-01-full-flow`.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/41 (reviewer: `TheCruelz`)
 
-
 ## AI-010
 
 - **Date:** 9 Dec 2026
@@ -186,18 +185,20 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Human Refinement & Debugging:**
   - Build failed twice from pasted partial edits (a leftover block after the new method, then an unmatched bracket). Replaced the whole file each time instead of patching it.
   - The staff names did not show on the phone. Diagnosed as the name being squeezed by the row's buttons; moved the controls to a second line.
+  - The restyle broke three widget tests: the registration fields were moved above reset password, so the tests' position-based finders hit the wrong fields, and the heading text changed casing. Restored the original section order and heading text rather than editing the tests.
+  - Fixed a CI lint failure (`unnecessary_underscores`) in the Activity Log page.
   - Checked the `pubspec.lock` diff before committing: only transitive package versions changed (`listen`, `meta`, `test_api`), so it was left out.
   - Corrected an AI suggestion to use `echo` for `.gitignore`, which can write UTF-16 in Windows PowerShell; used `Add-Content -Encoding utf8` instead.
-  - Checked the staged file list before committing: five files, no Windows generated files and no `supabase/.temp/`.
+  - Checked the staged file list before committing: no Windows generated files and no `supabase/.temp/`.
   - Checked the branch history and recent PRs before choosing the base branch; the branch was cut from `develop`, so the PR targets `develop`, not `main`.
 - **Verification & GitHub PR Link:**
   - `supabase functions deploy admin-delete-staff` to the team project: deployed.
   - Android emulator (`emulator-5556`): staff names and controls display correctly after the layout fix.
-  - Owner remove of `testuser2`: <sucessful>
-  - Activity Log screen shows the removal entry: <done>
-    - `dart format --output=none --set-exit-if-changed .`: 0 changes
-  - `flutter analyze`: no issues
-  - `flutter test`: 38 passed, 1 skipped (release-to-reply, pending team decision)
-  - `flutter test test/features/admin/staff_roles_page_test.dart`: all passed
-  - PR: <[PR link](https://github.com/ventora-team/tma3084-ventora/pull/47)>
-  - Reviewer: <teammate name>
+  - Owner remove of `testuser2`: successful.
+  - Activity Log screen shows the removal entry: done.
+  - `dart format --output=none --set-exit-if-changed lib test`: 0 changed (29 files).
+  - `flutter analyze`: no issues.
+  - `flutter test`: 38 passed, 1 skipped (release-to-reply, pending team decision).
+  - `flutter test test/features/admin/staff_roles_page_test.dart`: all passed.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/47
+  - Reviewer: Boci0 (requested)
