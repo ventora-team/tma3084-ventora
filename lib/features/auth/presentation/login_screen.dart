@@ -297,7 +297,7 @@ class _LoginScreenState extends State<LoginScreen> {
               filled: true,
               fillColor: _inputCream,
               hintText: 'Staff / Admin',
-              hintStyle: const TextStyle(color: Color(0xFF7A6E6A)),
+              hintStyle: const TextStyle(color: Color(0xFF6B5F5B)),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 14,
@@ -334,7 +334,7 @@ class _LoginScreenState extends State<LoginScreen> {
               filled: true,
               fillColor: _inputCream,
               hintText: 'Enter your password',
-              hintStyle: const TextStyle(color: Color(0xFF7A6E6A)),
+              hintStyle: const TextStyle(color: Color(0xFF6B5F5B)),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 14,
@@ -344,6 +344,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 borderSide: BorderSide.none,
               ),
               suffixIcon: IconButton(
+                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
                 onPressed: () {
                   setState(() => _obscurePassword = !_obscurePassword);
                 },
@@ -363,8 +364,11 @@ class _LoginScreenState extends State<LoginScreen> {
             },
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -375,7 +379,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Checkbox(
                       value: _rememberMe,
                       activeColor: kPink,
-                      checkColor: Colors.white,
+                      checkColor: kOnPink,
                       side: const BorderSide(color: kCream, width: 1.5),
                       onChanged: (val) {
                         setState(() => _rememberMe = val ?? false);
@@ -383,11 +387,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () => setState(() => _rememberMe = !_rememberMe),
-                    child: const Text(
-                      'Remember me',
-                      style: TextStyle(color: kCream, fontSize: 13),
+                  Flexible(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _rememberMe = !_rememberMe),
+                      child: const Text(
+                        'Remember me',
+                        style: TextStyle(color: kCream, fontSize: 13),
+                      ),
                     ),
                   ),
                 ],
@@ -429,7 +435,7 @@ class _LoginScreenState extends State<LoginScreen> {
             onPressed: _isSubmitting ? null : _handleSignIn,
             style: FilledButton.styleFrom(
               backgroundColor: kPink,
-              foregroundColor: Colors.white,
+              foregroundColor: kOnPink,
               minimumSize: const Size.fromHeight(46),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -441,7 +447,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: kOnPink,
                     ),
                   )
                 : const Text(
