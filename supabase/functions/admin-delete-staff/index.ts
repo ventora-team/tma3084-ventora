@@ -84,5 +84,5 @@ Deno.serve(async (req) => {
             return json(500, { error: "Account removed, but the removal could not be logged." });
       }
 
-    return json(200, { ok: true });
+      return json(200, { ok: true });
 });
