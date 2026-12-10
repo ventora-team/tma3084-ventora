@@ -37,6 +37,13 @@ export async function handler(req: Request): Promise<Response> {
     .single();
   if (readErr || !target) return json({ error: "Account not found" }, 404);
 
+  // Name of the person making the change, copied into the log for display.
+  const { data: actorRow } = await admin
+    .from("profiles")
+    .select("username")
+    .eq("id", actor)
+    .maybeSingle();
+
   const blocked = blockedReason(target.role, active);
   if (blocked) return json({ error: blocked }, 409);
 
@@ -46,6 +53,9 @@ export async function handler(req: Request): Promise<Response> {
   // Written with the service key, so the log stays append-only for everyone else (NFR-11).
   const log = await admin.from("activity_log").insert({
     actor_id: actor,
+    actor_username: actorRow?.username ?? "unknown",
+    target_id: userId,
+    target_username: target.username,
     event_type: "account",
     summary: `Account ${target.username} ${active ? "reactivated" : "deactivated"}`,
   });
