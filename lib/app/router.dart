@@ -201,7 +201,10 @@ class _HomePageState extends State<HomePage> {
 
             return Scaffold(
               appBar: AppBar(
-                title: Text(sections[tab].title, overflow: TextOverflow.ellipsis),
+                title: Text(
+                  sections[tab].title,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 actions: [
                   if (widget.onSignOut != null)
                     IconButton(
@@ -272,7 +275,9 @@ class _WideSidebar extends StatelessWidget {
                 ),
                 Text(
                   'MANAGEMENT PORTAL',
-                  style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ],
             ),
@@ -291,7 +296,10 @@ class _WideSidebar extends StatelessWidget {
                     for (var j = 0; j < adminSections.length; j++)
                       ListTile(
                         dense: true,
-                        contentPadding: const EdgeInsets.only(left: 48, right: 16),
+                        contentPadding: const EdgeInsets.only(
+                          left: 48,
+                          right: 16,
+                        ),
                         selected: j == adminSection,
                         leading: Icon(adminSections[j].$2, size: 20),
                         title: Text(adminSections[j].$1),
