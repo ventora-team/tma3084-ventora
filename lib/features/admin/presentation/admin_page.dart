@@ -1,56 +1,43 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'activity_log_page.dart';
 import '../../../app/session.dart';
+import 'activity_log_page.dart';
 import 'staff_roles_page.dart';
 
-const _sections = <(String, IconData)>[
+/// Admin sections. Phones show them as chips; wide screens show them in the sidebar.
+const adminSections = <(String, IconData)>[
   ('Staff & Roles', Icons.group_outlined),
   ('Inventory', Icons.inventory_2_outlined),
   ('Voucher', Icons.local_offer_outlined),
   ('Activity Log', Icons.history),
 ];
 
-/// Width at which the sidebar layout is used (Windows, tablets).
-const _wideBreakpoint = 900.0;
+/// Owner's Admin tab. The section is chosen by the parent (HomePage), so the
+/// wide sidebar and the phone chips stay in sync.
+class AdminPage extends StatelessWidget {
+  const AdminPage({
+    super.key,
+    required this.section,
+    required this.onSectionChanged,
+    required this.showTabs,
+  });
 
-/// Owner's Admin tab. Phones show the portal header and a row of section tabs
-/// (as in the mockup). Wide screens show a left sidebar instead.
-class AdminPage extends StatefulWidget {
-  const AdminPage({super.key});
+  /// Index into [adminSections].
+  final int section;
+  final ValueChanged<int> onSectionChanged;
 
-  @override
-  State<AdminPage> createState() => _AdminPageState();
-}
-
-class _AdminPageState extends State<AdminPage> {
-  int _selected = 0;
+  /// True on phones (portal header and section chips). False on wide screens,
+  /// where the shell sidebar already shows the header and sections.
+  final bool showTabs;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= _wideBreakpoint;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _header(context),
-            if (!wide) _tabBar(),
-            Expanded(
-              child: wide
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(width: 220, child: _sidebar()),
-                        const VerticalDivider(width: 1),
-                        Expanded(child: _body()),
-                      ],
-                    )
-                  : _body(),
-            ),
-          ],
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showTabs) ...[_header(context), _tabBar()],
+        Expanded(child: _body()),
+      ],
     );
   }
 
@@ -83,11 +70,11 @@ class _AdminPageState extends State<AdminPage> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          for (var i = 0; i < _sections.length; i++) ...[
+          for (var i = 0; i < adminSections.length; i++) ...[
             ChoiceChip(
-              label: Text(_sections[i].$1),
-              selected: i == _selected,
-              onSelected: (_) => setState(() => _selected = i),
+              label: Text(adminSections[i].$1),
+              selected: i == section,
+              onSelected: (_) => onSectionChanged(i),
             ),
             const SizedBox(width: 8),
           ],
@@ -96,24 +83,9 @@ class _AdminPageState extends State<AdminPage> {
     );
   }
 
-  /// Wide screens: vertical list of sections.
-  Widget _sidebar() {
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      children: [
-        for (var i = 0; i < _sections.length; i++)
-          ListTile(
-            selected: i == _selected,
-            leading: Icon(_sections[i].$2),
-            title: Text(_sections[i].$1),
-            onTap: () => setState(() => _selected = i),
-          ),
-      ],
-    );
-  }
-
   Widget _body() {
-    final label = _sections[_selected].$1;
+    final i = section < adminSections.length ? section : 0;
+    final label = adminSections[i].$1;
     if (label == 'Staff & Roles') {
       return StaffRolesPage(isOwner: currentRole.value == Role.owner);
     }

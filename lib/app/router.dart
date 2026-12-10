@@ -9,6 +9,9 @@ import '../features/orders/presentation/order_list_screen.dart';
 import '../features/ai/presentation/reply_page.dart';
 import '../features/complaints/presentation/complaints_page.dart';
 
+/// At this width and above, the left sidebar replaces the bottom bar.
+const _wideBreakpoint = 900.0;
+
 enum _Section {
   order,
   voucher,
@@ -47,6 +50,18 @@ extension on _Section {
   };
 }
 
+/// Icon for a section, with the complaint count badge where it applies.
+Widget _sectionIcon(_Section s, int newComplaints) {
+  if (s == _Section.complaints) {
+    return Badge(
+      isLabelVisible: newComplaints > 0,
+      label: Text('$newComplaints'),
+      child: Icon(s.icon),
+    );
+  }
+  return Icon(s.icon);
+}
+
 /// Staff home and owner home. Staff: Orders, Menu, Reply.
 /// Owner: Orders, Points, Menu, Complaints, Admin (Points and Admin are not in Demo 1).
 class HomePage extends StatefulWidget {
@@ -70,6 +85,9 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _message = TextEditingController();
   int _tab = 0;
+
+  /// Selected Admin sub-section (Staff & Roles, Inventory, Voucher, Activity Log).
+  int _adminSection = 0;
 
   /// Set when a message comes back from Complaints, so it is not flagged again.
   bool _released = false;
@@ -119,7 +137,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Widget _bodyFor(_Section s) => switch (s) {
+  Widget _bodyFor(_Section s, bool wide) => switch (s) {
     _Section.order => const OrderListScreen(),
     _Section.menu => const MenuScreen(),
     _Section.reply => ReplyPage(
@@ -134,60 +152,163 @@ class _HomePageState extends State<HomePage> {
       complaints: widget.complaints,
       onRelease: _releaseToReply,
     ),
-    _Section.admin => const AdminPage(),
+    _Section.admin => AdminPage(
+      section: _adminSection,
+      onSectionChanged: (i) => setState(() => _adminSection = i),
+      showTabs: !wide,
+    ),
     _Section.voucher ||
     _Section.account ||
     _Section.inventory ||
     _Section.points => _ComingSoon(s.title),
   };
 
-  Widget _navIcon(_Section s) {
-    if (s == _Section.complaints) {
-      return Badge(
-        isLabelVisible: widget.complaints.newCount > 0,
-        label: Text('${widget.complaints.newCount}'),
-        child: Icon(s.icon),
-      );
-    }
-    return Icon(s.icon);
-  }
-
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= _wideBreakpoint;
     return ValueListenableBuilder<Role>(
       valueListenable: currentRole,
       builder: (context, _, _) {
         final sections = _sections;
         final tab = _tab < sections.length ? _tab : 0;
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(sections[tab].title, overflow: TextOverflow.ellipsis),
-            actions: [
-              if (widget.onSignOut != null)
-                IconButton(
-                  tooltip: 'Sign out',
-                  icon: const Icon(Icons.logout),
-                  onPressed: widget.onSignOut,
+        return ListenableBuilder(
+          listenable: widget.complaints,
+          builder: (context, _) {
+            final body = IndexedStack(
+              index: tab,
+              children: [for (final s in sections) _bodyFor(s, wide)],
+            );
+
+            if (wide) {
+              return Scaffold(
+                body: Row(
+                  children: [
+                    _WideSidebar(
+                      sections: sections,
+                      selected: tab,
+                      adminSection: _adminSection,
+                      newComplaints: widget.complaints.newCount,
+                      onSelect: (i) => setState(() => _tab = i),
+                      onSelectAdmin: (j) => setState(() => _adminSection = j),
+                      onSignOut: widget.onSignOut,
+                    ),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: body),
+                  ],
                 ),
-            ],
-          ),
-          body: IndexedStack(
-            index: tab,
-            children: [for (final s in sections) _bodyFor(s)],
-          ),
-          bottomNavigationBar: ListenableBuilder(
-            listenable: widget.complaints,
-            builder: (context, _) => NavigationBar(
-              selectedIndex: tab,
-              onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: [
-                for (final s in sections)
-                  NavigationDestination(icon: _navIcon(s), label: s.title),
+              );
+            }
+
+            return Scaffold(
+              appBar: AppBar(
+                title: Text(sections[tab].title, overflow: TextOverflow.ellipsis),
+                actions: [
+                  if (widget.onSignOut != null)
+                    IconButton(
+                      tooltip: 'Sign out',
+                      icon: const Icon(Icons.logout),
+                      onPressed: widget.onSignOut,
+                    ),
+                ],
+              ),
+              body: body,
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: tab,
+                onDestinationSelected: (i) => setState(() => _tab = i),
+                destinations: [
+                  for (final s in sections)
+                    NavigationDestination(
+                      icon: _sectionIcon(s, widget.complaints.newCount),
+                      label: s.title,
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Left sidebar for wide screens. Admin expands to show its four sections.
+class _WideSidebar extends StatelessWidget {
+  const _WideSidebar({
+    required this.sections,
+    required this.selected,
+    required this.adminSection,
+    required this.newComplaints,
+    required this.onSelect,
+    required this.onSelectAdmin,
+    this.onSignOut,
+  });
+
+  final List<_Section> sections;
+  final int selected;
+  final int adminSection;
+  final int newComplaints;
+  final ValueChanged<int> onSelect;
+  final ValueChanged<int> onSelectAdmin;
+  final VoidCallback? onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: 240,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mawar Cake House',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  'MANAGEMENT PORTAL',
+                  style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2),
+                ),
               ],
             ),
           ),
-        );
-      },
+          Expanded(
+            child: ListView(
+              children: [
+                for (var i = 0; i < sections.length; i++) ...[
+                  ListTile(
+                    selected: i == selected,
+                    leading: _sectionIcon(sections[i], newComplaints),
+                    title: Text(sections[i].title),
+                    onTap: () => onSelect(i),
+                  ),
+                  if (sections[i] == _Section.admin && i == selected)
+                    for (var j = 0; j < adminSections.length; j++)
+                      ListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsets.only(left: 48, right: 16),
+                        selected: j == adminSection,
+                        leading: Icon(adminSections[j].$2, size: 20),
+                        title: Text(adminSections[j].$1),
+                        onTap: () => onSelectAdmin(j),
+                      ),
+                ],
+              ],
+            ),
+          ),
+          if (onSignOut != null)
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Sign out'),
+              onTap: onSignOut,
+            ),
+        ],
+      ),
     );
   }
 }
