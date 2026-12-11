@@ -10,10 +10,10 @@ class UnitException implements Exception {
 /// In-memory for now, like MenuRepository. Swap the bodies for Supabase
 /// calls on public.units when the menu is wired to the database.
 class UnitRepository {
-  UnitRepository({required bool Function(String unit) isInUse})
-    : _isInUse = isInUse;
+  UnitRepository({required this.isInUse});
 
-  final bool Function(String unit) _isInUse;
+  /// Returns true if any product uses this unit.
+  final bool Function(String unit) isInUse;
 
   // Static so every screen shares one list, like MenuRepository's items.
   static final List<String> _units = ['kg', 'pcs'];
@@ -43,7 +43,7 @@ class UnitRepository {
     if (_units.length <= 1) {
       throw UnitException('Keep at least one unit.');
     }
-    if (_isInUse(code)) {
+    if (isInUse(code)) {
       throw UnitException(
         '"$code" is used by a product. Change those products first.',
       );

@@ -162,7 +162,6 @@ class _HomePageState extends State<HomePage> {
     _Section.voucher ||
     _Section.account ||
     _Section.points => _ComingSoon(s.title),
-    _Section.points => _ComingSoon(s.title),
   };
 
   @override
