@@ -9,6 +9,7 @@ class MenuItem {
     this.stock,
     this.price,
     this.removeBy,
+    this.unit = 'pcs',
     this.available = true,
   });
 
@@ -19,6 +20,9 @@ class MenuItem {
   int? stock;
   double? price;
   DateTime? removeBy;
+
+  /// Unit from the units list (kg, pcs, ...).
+  String unit;
 
   // Staff and owner can both change availability (client answer, 10 Nov).
   bool available;
@@ -36,6 +40,7 @@ class MenuRepository {
       description: 'Sample description',
       stock: 10,
       price: 30,
+      unit: 'pcs',
     ),
     MenuItem(
       id: 'M2',
@@ -44,6 +49,7 @@ class MenuRepository {
       description: 'Sample description',
       stock: 24,
       price: 4.5,
+      unit: 'kg',
     ),
     MenuItem(
       id: 'M3',
@@ -52,6 +58,7 @@ class MenuRepository {
       description: 'Sample description',
       stock: 0,
       price: 45.5,
+      unit: 'pcs',
       available: false,
     ),
   ];
@@ -66,4 +73,7 @@ class MenuRepository {
   void save(MenuItem item) {
     if (!_items.contains(item)) _items.add(item);
   }
+
+  /// True if any product uses this unit. Used by UnitRepository.
+  bool isUnitInUse(String unit) => _items.any((i) => i.unit == unit);
 }
