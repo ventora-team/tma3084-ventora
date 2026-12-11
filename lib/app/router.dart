@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../features/inventory/presentation/inventory_page.dart';
 import '../features/admin/presentation/admin_page.dart';
 import '../features/ai/data/ai_service.dart';
 import '../features/complaints/domain/complaint_box.dart';
@@ -138,6 +139,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _bodyFor(_Section s, bool wide) => switch (s) {
+    _Section.inventory => const InventoryPage(),
     _Section.order => const OrderListScreen(),
     _Section.menu => const MenuScreen(),
     _Section.reply => ReplyPage(
@@ -159,7 +161,7 @@ class _HomePageState extends State<HomePage> {
     ),
     _Section.voucher ||
     _Section.account ||
-    _Section.inventory ||
+    _Section.points => _ComingSoon(s.title),
     _Section.points => _ComingSoon(s.title),
   };
 
