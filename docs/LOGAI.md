@@ -239,3 +239,24 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Verification & GitHub PR Link:**
   - `dart format --output=none --set-exit-if-changed .`, `flutter analyze --no-pub`, `flutter test --no-pub --coverage` (`56` passed, `1` skipped, `75.19%` line coverage `909/1209`), and `deno test` (`26` passed) green on `develop` (`c78be7f`).
   - PRs: https://github.com/ventora-team/tma3084-ventora/pull/45 (`1cb7a57`), https://github.com/ventora-team/tma3084-ventora/pull/46 (`c78be7f`), reviewed by `TheCruelz`; docs sync in PR #48.
+
+---
+
+## AI-013
+
+- **Date:** 10 Dec 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Wide-screen navigation (900px and wider): `lib/app/router.dart`, `lib/features/admin/presentation/admin_page.dart`
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked for a left sidebar on Windows that matches the team's mockup, with the owner's 5 items and Admin's 4 sections underneath, staff's 6 flat items, and the phone layout unchanged.
+- **AI Output Summary:** Replaced `router.dart` and `admin_page.dart` in full. The sidebar is built from the same role list as the bottom bar. Admin's section state moved from `AdminPage` to `HomePage`, and the old duplicate sidebar in `AdminPage` was removed.
+- **Human Refinement & Debugging:**
+  - Commit for the sidebar landed on the FR-12 branch by mistake. Moved it to a new branch cut from `develop` using a separate worktree, and reset FR-12 to its pushed state.
+  - [Add any build or layout errors you hit and how you fixed them, or delete this bullet.]
+- **Verification & GitHub PR Link:**
+  - [`dart format lib test`: result]
+  - [`flutter analyze`:No issues found! ]
+  - [`flutter run -d windows`: owner shows 5 items, Admin expands to 4; staff shows 6 flat items. Confirm each one you actually tested.]
+  - [Window resized below 900px: bottom bar and Admin chips return. Only tick if tested.]
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/50
+  - Reviewer: Boci0 (requested)
