@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/session.dart';
+import '../../inventory/presentation/inventory_page.dart';
 import 'activity_log_page.dart';
 import 'staff_roles_page.dart';
 
@@ -88,6 +89,9 @@ class AdminPage extends StatelessWidget {
     final label = adminSections[i].$1;
     if (label == 'Staff & Roles') {
       return StaffRolesPage(isOwner: currentRole.value == Role.owner);
+    }
+    if (label == 'Inventory') {
+      return const InventoryPage();
     }
     if (label == 'Activity Log') {
       return const ActivityLogPage();
