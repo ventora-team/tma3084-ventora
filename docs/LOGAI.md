@@ -260,3 +260,43 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - [Window resized below 900px: bottom bar and Admin chips return. Only tick if tested.]
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/50
   - Reviewer: Boci0 (requested)
+
+## AI-014
+
+- **Date:** 11 Dec 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Staff role change (FR-11): `supabase/functions/admin-set-role/index.ts`
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Owner-only Edge Function that changes a staff account to admin or back to staff, blocks changes to the owner account and the owner's own role, and writes an activity log entry with both names.
+- **AI Output Summary:** One new function. It changes the role with the owner's token so the database rules apply, writes the activity log with the service key, and reverts the role if the log write fails.
+- **Human Refinement & Debugging:**
+  - Rebuilt the PR branch from the FR-11 commit after the inventory commit was added to it by mistake.
+- **Verification & GitHub PR Link:**
+  - CI checks passed on PR #51.
+  - Deployed to team project: yes
+  - Emulator test as owner: works
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/51
+  - Reviewer: boci
+
+## AI-015
+
+- **Date:** 12 Dec 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Inventory (FR-07): `lib/features/inventory/` (domain and presentation), `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`, `lib/features/menu/data/menu_repository.dart`, `lib/features/menu/presentation/menu_item_form_screen.dart`, `supabase/migrations/20261212000000_inventory_batches.sql`, `supabase/migrations/20261212010000_inventory_units.sql`
+- **AI Tool & Model Used:** Claude 
+- **Specification / Prompt Provided:** Build FR-07 from SRS v0.1 and client decision C3: batches per product (received date, replace-by date, quantity), stock as the sum of live, unexpired batches, sold out at zero, soft-delete for Remove batch. Add a units list (kg, pcs) that owner, admin and staff can add to and remove from. Build one Inventory screen used by owner (Admin tab) and staff (bottom bar), with only navigation different.
+- **AI Output Summary:** Two migrations: units table with kg and pcs, a unit foreign key on products, and an `inventory_batch` table with a `product_stock` view and RLS for active owner, admin and staff. Dart code: in-memory inventory and unit repositories, the Inventory page with filters, expandable product cards, batch add and remove, and a sold-out section, a Manage units dialog, and a unit dropdown on the menu item form. Data is in memory until the Supabase wiring PR.
+- **Human Refinement & Debugging:**
+  - First migration draft used `uuid` for `product_id`. The database rejected it (42804) because `products.id` is `bigint`. Changed to `bigint`, and added the `active = true` check after checking the `profiles` columns.
+  - Manage units dialog threw "Cannot hit test a render box with no size". Traced the first error in the run log to the Add button inside a `Row`, and replaced that layout with a `Column`.
+  - Analyzer warnings (unreachable switch case, prefer initializing formal) fixed by hand.
+  - CI format check failed on four files. Fixed with `dart format`, amended into the feature commit.
+  - Feature branch was first created from the FR-11 branch by mistake. Rebuilt it from `develop` with cherry-pick, and reset the FR-11 PR to its own commit.
+  - Owner checks on emulator: passed (Admin → Inventory, batches, units).
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed lib`: 
+  - `flutter analyze`: 
+  - Owner checks on emulator: passed (Admin → Inventory, batches, units).
+  - CI on PR: passed.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/52 (merged into `develop`)
+  - Reviewer: boci
