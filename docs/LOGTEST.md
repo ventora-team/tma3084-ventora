@@ -8,10 +8,15 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
 |---|---|---|---|---|---|---|
 | TC-NAS-01 | FR-AI-01 | `gemini-test` Edge Function | Unit (Deno) | Nasriq | 2026-12-08 | Pass (14/14) |
 | TC-NAS-02 | FR-11 | `admin-create-staff` & `admin-set-active` | Unit (Deno) | Nasriq | 2026-12-08 | Pass (12/12) |
-| TC-NAS-03 | FR-AI-01, FR-AI-02 | AI service, ComplaintBox, Reply & Complaints UI | Unit & Widget (Flutter) | Nasriq | 2026-12-08 | Pass (53/53 active, 1 skipped; 72.85% coverage) |
+| TC-NAS-03 | FR-AI-01, FR-AI-02, FR-SUS | AI service, ComplaintBox, Reply & Complaints UI, Accessibility | Unit & Widget (Flutter) | Nasriq | 2026-12-09 | Pass (56/56 active, 1 skipped; 75.19% coverage) |
 | TC-NAS-04 | FR-AI-01, FR-AI-02 | Live Supabase `complaints` RLS (anon) & `gemini-test` v11 | Integration (Live) | Nasriq | 2026-12-07 | Pass |
-| TC-NAS-05 | FR-AI-02 | Live Supabase authenticated RLS (`demo` vs `owner`) | Integration (Live) | Nasriq | Pending | Not Run |
-| TC-NAS-06 | FR-AI-01 (AI-07, NFR-01) | 20-question AI draft quality (`notes/test-ai-quality.ps1`) | Integration (Live) | Nasriq | Pending | Not Run |
+| TC-NAS-05 | FR-AI-02 | Live Supabase authenticated RLS (`testuser1` vs `owner`) | Integration (Live) | Nasriq | 2026-12-08 | Pass |
+| TC-NAS-06 | FR-AI-01 (AI-07, NFR-01) | 20-question AI draft quality (`notes/test-ai-quality.ps1`) | Integration (Live) | Nasriq | 2026-12-08 | Pass (16/20, 80%) |
+| SUS-T01 | NFR-SUS-01 | Accessibility: contrast (`>= 4.5:1`), labels, `200%` text scale | Widget & Audit (Flutter) | Nasriq | 2026-12-09 | Pass (`0/0/0`) |
+| SUS-T02 | NFR-SUS-02 | Cold start-up time on Android (`vivo V2507A`, Android 16) | Device (ADB) | Nasriq | 2026-12-08 | Pass (`251 ms` avg) |
+| SUS-T03 | FR-SUS-01 | Offline AI template fallback & complaint `Retry` | Device (Airplane mode) | Nasriq | 2026-12-08 | Pass (`0` lost) |
+| SUS-T04 | NFR-SUS-03 | 10-minute normal session data usage (`uid=10357`) | Device (`netstats`) | Nasriq | 2026-12-08 | Pass (`39.25 KB`) |
+| SUS-T05 | NFR-SUS-02 | Release APK size (`--split-per-abi` `arm64-v8a`) | Build (Android) | Nasriq | 2026-12-08 | Pass (`18.03 MB`) |
 
 ---
 
@@ -88,4 +93,134 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
   2. Send `OPTIONS` and unauthenticated `POST` to `/functions/v1/gemini-test`.
 - **Expected Result:** Anon `complaints` `GET` returns `[]`, `POST` returns `401`; `gemini-test` returns `200` on `OPTIONS` and `401` on anon `POST`.
 - **Actual Result:** Verified live on 7 Dec 2026.
+- **Status:** Pass
+
+## TC-NAS-05
+- **Related FR-ID:** FR-AI-02
+- **Feature / Module:** Live Supabase authenticated `complaints` RLS (`testuser1` staff vs `owner`)
+- **Test Type:** Integration (Live)
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 8 Dec 2026
+- **Build / Version:** `develop` (`c27c9f5`), Supabase `pdnhqcjlyszohoxnxzeg`
+- **Device / Android Version:** Live Supabase (`ap-southeast-1`)
+- **Test File / Function:** `supabase/migrations/20261201000000_complaints.sql`
+- **LOGAI Entry No.:** AI-008
+- **Test Objective:** Verify staff (`testuser1`) can insert into `complaints` but cannot read rows, while `owner` can read, mark handled (`status='handled'`, `handled_at`), and delete probe rows.
+- **Preconditions:** `20261201000000_complaints.sql` applied live; active `testuser1` (staff) and `owner` accounts.
+- **Test Steps:**
+  1. Sign in as `testuser1`, `POST /rest/v1/complaints`, then `GET /rest/v1/complaints`.
+  2. Sign in as `owner`, `GET`, `PATCH` (`status='handled'`, `handled_at`), and `DELETE` the probe row.
+- **Expected Result:** Staff `INSERT` succeeds and `SELECT` returns `[]`; owner `SELECT`, `PATCH`, and `DELETE` succeed and persist `handled_at`.
+- **Actual Result:** Verified live on 8 Dec 2026; probe row cleaned up by `owner`.
+- **Status:** Pass
+
+## TC-NAS-06
+- **Related FR-ID:** FR-AI-01 (AI-07, NFR-01)
+- **Feature / Module:** Live `gemini-test` v11 draft quality & latency (`notes/test-ai-quality.ps1`)
+- **Test Type:** Integration (Live)
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 8 Dec 2026
+- **Build / Version:** `develop` (`c27c9f5`), `gemini-test` v11
+- **Device / Android Version:** Live Supabase + Google Gemini (`gemini-3.5-flash-lite`)
+- **Test File / Function:** `supabase/functions/gemini-test/index.ts`, `notes/test-ai-quality.ps1`
+- **LOGAI Entry No.:** AI-009
+- **Test Objective:** Confirm `>= 80%` of 20 EN/BM customer questions return usable drafts within `<= 10 s`, sold-out items are not offered, and financial numbers are redacted.
+- **Preconditions:** `gemini-test` v11 `ACTIVE`; 5 s pacing between calls to avoid free-tier RPM throttling.
+- **Test Steps:**
+  1. Run 20 EN/BM cake shop prompts against `gemini-test` with 5 s spacing.
+  2. Record response latency, sold-out handling, and redaction.
+- **Expected Result:** `>= 16/20` (`80%`) drafts returned within `10 s`.
+- **Actual Result:** `16/20` (`80%`) usable drafts returned in `0.74 s - 6.73 s`; sold-out items refused and amounts redacted; 4 hit the `7.5 s` timeout fallback cleanly.
+- **Status:** Pass
+
+## SUS-T01
+- **Related FR-ID:** NFR-SUS-01
+- **Feature / Module:** Accessibility (`LoginScreen`, `OrderListScreen`, `MenuScreen`, `ReplyPage`, `ComplaintsPage`)
+- **Test Type:** Widget & Audit (Flutter)
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 9 Dec 2026
+- **Build / Version:** `develop` (`c78be7f`, PR #46)
+- **Device / Android Version:** Windows 11 (`flutter test --coverage`, `360x780` at `2.0x` text scale)
+- **Test File / Function:** `test/features/accessibility_test.dart`, `lib/core/theme/theme.dart`
+- **LOGAI Entry No.:** AI-012
+- **Test Objective:** Verify WCAG AA contrast (`>= 4.5:1`), semantic/tooltip labels on primary controls, and zero overflow at `200%` text scaling.
+- **Preconditions:** PR #46 merged into `develop` (`c78be7f`).
+- **Test Steps:**
+  1. Run `flutter test --no-pub --coverage`.
+- **Expected Result:** `0` contrast fails, `0` unlabelled primary controls, `0` overflows at `200%` scale.
+- **Actual Result:** `0 / 0 / 0` (`kOnPink` `5.46:1`, `#6B5F5B` hint `5.38:1`, `Show password` tooltip added, 56 Flutter tests passed, 1 skipped, `75.19%` coverage `909/1209`).
+- **Status:** Pass
+
+## SUS-T02
+- **Related FR-ID:** NFR-SUS-02
+- **Feature / Module:** Android release cold start-up time
+- **Test Type:** Device (ADB)
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 8 Dec 2026
+- **Build / Version:** `develop` (`c27c9f5`, release APK)
+- **Device / Android Version:** `vivo V2507A` (Android 16)
+- **Test File / Function:** `lib/main.dart`, `lib/app/router.dart`
+- **LOGAI Entry No.:** AI-010
+- **Test Objective:** Confirm cold start-up time is `<= 3 s` (`3000 ms`).
+- **Preconditions:** Release APK installed on `vivo V2507A`.
+- **Test Steps:**
+  1. Run `adb shell am start -W -S` 3 times and average `TotalTime`.
+- **Expected Result:** Average cold start `<= 3000 ms`.
+- **Actual Result:** `315 ms`, `221 ms`, `217 ms` (`251 ms` avg).
+- **Status:** Pass
+
+## SUS-T03
+- **Related FR-ID:** FR-SUS-01
+- **Feature / Module:** Offline AI template fallback & complaint save `Retry`
+- **Test Type:** Device (Airplane mode)
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 8 Dec 2026
+- **Build / Version:** `develop` (`c27c9f5` + `INTERNET` release build)
+- **Device / Android Version:** `vivo V2507A` (Android 16)
+- **Test File / Function:** `lib/features/ai/presentation/reply_page.dart`, `lib/features/complaints/data/supabase_complaint_store.dart`
+- **LOGAI Entry No.:** AI-008, AI-009
+- **Test Objective:** Confirm offline AI drafting falls back to 3 local templates without crashing, and offline complaint flagging keeps the customer message with `Retry`.
+- **Preconditions:** Device switched to airplane mode.
+- **Test Steps:**
+  1. Tap `Draft reply` offline; verify canned templates appear.
+  2. Flag a complaint offline; verify message stays on screen with `Retry` (evidence: `sus_t03_offline.mp4`).
+- **Expected Result:** `0` lost messages; template fallback appears within `<= 10 s`.
+- **Actual Result:** Verified offline: `AI is unavailable. Use a template reply.` + 3 templates shown; complaint save failure kept message with `Retry`.
+- **Status:** Pass
+
+## SUS-T04
+- **Related FR-ID:** NFR-SUS-03
+- **Feature / Module:** 10-minute normal-use session data usage
+- **Test Type:** Device (`dumpsys netstats`)
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 8 Dec 2026
+- **Build / Version:** `develop` (`c27c9f5` + `INTERNET` release build)
+- **Device / Android Version:** `vivo V2507A` (Android 16, `uid=10357`)
+- **Test File / Function:** `supabase/functions/gemini-test/index.ts`, `lib/features/ai/data/ai_service.dart`
+- **LOGAI Entry No.:** AI-009
+- **Test Objective:** Confirm 10 minutes of normal use transfers `<= 2 MB`.
+- **Preconditions:** Logged in on `vivo V2507A` (`uid=10357`).
+- **Test Steps:**
+  1. Record `dumpsys netstats` before and after 10 minutes of Order/Menu browsing and 4 AI drafts.
+- **Expected Result:** Total bytes `<= 2 MB`.
+- **Actual Result:** `40,190 B` (`39.25 KB` / `0.038 MB`: `25,418 rx + 14,772 tx B`).
+- **Status:** Pass
+
+## SUS-T05
+- **Related FR-ID:** NFR-SUS-02
+- **Feature / Module:** Android release APK size
+- **Test Type:** Build (Android)
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 8 Dec 2026
+- **Build / Version:** `develop` (`c27c9f5`)
+- **Device / Android Version:** Windows 11 (`flutter build apk --release`)
+- **Test File / Function:** `android/app/build.gradle.kts`
+- **LOGAI Entry No.:** AI-010
+- **Test Objective:** Reduce release APK below `30 MB` from the universal baseline.
+- **Preconditions:** Clean release build on `develop`.
+- **Test Steps:**
+  1. Build universal release APK (`51.63 MB` baseline).
+  2. Build with `flutter build apk --release --split-per-abi`.
+- **Expected Result:** Per-ABI release APK `<= 30 MB`.
+- **Actual Result:** `arm64-v8a` `18.03 MB` (`18,909,180 B`), `armeabi-v7a` `15.89 MB` (down from `51.63 MB` universal).
 - **Status:** Pass

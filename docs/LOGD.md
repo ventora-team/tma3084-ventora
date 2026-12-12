@@ -135,3 +135,45 @@ Recorded defects found and resolved during development and testing (G01 T03, Ven
 - **Date fixed:** 1 Dec 2026
 - **Fix / Resolution Notes:** Removed `.select()` after `.insert()` in `SupabaseComplaintStore.add`, and named FKs `complaints_flagged_by_fkey` and `complaints_handled_by_fkey` in migration SQL.
 - **Retest Result:** Pass (PR #40 merged `712a6b3`, migration applied live 7 Dec 2026)
+
+## DEF-007
+- **Title / Summary:** Android release APK failed Supabase login (`Wrong username or password.`)
+- **Reported by:** Nasriq (`@Boci0`)
+- **Date reported:** 8 Dec 2026
+- **Related FR-ID:** FR-11
+- **Related Test ID:** SUS-T02, SUS-T04
+- **GitHub Issue:** PR #45
+- **Steps to Reproduce:**
+  1. Build `flutter build apk --release` and install on `vivo V2507A`.
+  2. Attempt to sign in with valid credentials.
+- **Expected Result:** Release APK connects to Supabase Auth and signs in.
+- **Actual Result:** Auth call fails because `src/main/AndroidManifest.xml` lacked `android.permission.INTERNET` (only `src/debug/AndroidManifest.xml` had it).
+- **Defect Environment:** Release APK on `vivo V2507A` (Android 16)
+- **Severity:** High
+- **Priority:** High
+- **Status:** Closed
+- **Assigned to:** Nasriq
+- **Date fixed:** 8 Dec 2026
+- **Fix / Resolution Notes:** Added `<uses-permission android:name="android.permission.INTERNET" />` to `android/app/src/main/AndroidManifest.xml`.
+- **Retest Result:** Pass (PR #45 merged `1cb7a57`; live login and `uid=10357` traffic verified on `vivo V2507A`)
+
+## DEF-008
+- **Title / Summary:** `SUS-T01` contrast failures, missing password toggle tooltip, and `200%` text-scale overflows
+- **Reported by:** Nasriq (`@Boci0`)
+- **Date reported:** 8 Dec 2026
+- **Related FR-ID:** NFR-SUS-01
+- **Related Test ID:** SUS-T01
+- **GitHub Issue:** PR #46
+- **Steps to Reproduce:**
+  1. Audit `mawarTheme()` and `LoginScreen` colors for WCAG 2.2 AA (`>= 4.5:1`).
+  2. Pump `LoginScreen`, `OrderListScreen`, `MenuScreen`, and `ReplyPage` at `360x780` with `TextScaler.linear(2.0)`.
+- **Expected Result:** `0` contrast fails, `0` unlabelled controls, `0` RenderFlex overflows.
+- **Actual Result:** `2` contrast fails (`#FFFFFF` on `#D27A8E` = `3.04:1`, `#7A6E6A` hint on `#F3EFEA` = `4.30:1`), `1` missing tooltip on password toggle, and `4` `200%`-scale overflows (`LoginScreen`, `OrderListScreen`, `MenuScreen`, `ReplyPage`).
+- **Defect Environment:** Flutter app on `develop` (`c27c9f5`)
+- **Severity:** Medium
+- **Priority:** High
+- **Status:** Closed
+- **Assigned to:** Nasriq
+- **Date fixed:** 8 Dec 2026
+- **Fix / Resolution Notes:** Added `kOnPink` (`5.46:1`) and `#6B5F5B` (`5.38:1`), `Show password`/`Hide password` tooltip, and responsive wrapping/scrolling across primary flows with `test/features/accessibility_test.dart`.
+- **Retest Result:** Pass (PR #46 merged `c78be7f`; `0/0/0` in `accessibility_test.dart`)
