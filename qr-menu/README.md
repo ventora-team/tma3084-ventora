@@ -1,0 +1,4 @@
+# FR-08 Public QR Menu
+Copy these files into the existing qr-menu directory. Keep the existing config.js (SUPABASE_URL and SUPABASE_ANON_KEY public publishable key). No database changes. Live public_menu takes priority; empty/error responses display a clearly labelled poster-based preview. Prices are transcribed from supplied posters, not verified current prices. Birthday cake price unknown. Confirm image permissions and availability before publishing. Serve locally using PHP, then deploy to an approved public HTTPS URL before generating a QR code. Never encode localhost in a customer QR code.
+
+Premium revision: existing burgundy palette, Material-inspired surfaces and 48px controls. Poster images are cropped and lightly sharpened, not verified product photography. Exact team theme tokens were not available. Preview prices and availability are unverified. Keep existing config.js.
