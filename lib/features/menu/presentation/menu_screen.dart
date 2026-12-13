@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/menu_repository.dart';
+import '../domain/category_repository.dart';
+import 'manage_categories_dialog.dart';
 import 'menu_item_form_screen.dart';
 
 class MenuScreen extends StatefulWidget {
@@ -12,9 +14,9 @@ class MenuScreen extends StatefulWidget {
 
 class _MenuScreenState extends State<MenuScreen> {
   // TODO(OI-xx): design shows a "+Add" chip beside the categories. Meaning not confirmed.
-  static const _filters = ['All', ...kMenuCategories];
-
   final _repo = MenuRepository();
+  // Declared after _repo, which it uses.
+  late final _categoryRepo = CategoryRepository(menu: _repo);
   late Future<List<MenuItem>> _items = _repo.fetchItems();
   String _filter = 'All';
 
@@ -27,24 +29,49 @@ class _MenuScreenState extends State<MenuScreen> {
     if (saved == true) _reload();
   }
 
+  Future<void> _manageCategories() async {
+    await showManageCategories(context, _categoryRepo);
+    if (!mounted) return;
+    // The category list and the items' categories may have changed.
+    setState(() {
+      if (!_categoryRepo.categories.contains(_filter)) _filter = 'All';
+      _items = _repo.fetchItems();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final filters = ['All', ..._categoryRepo.categories];
+
     return Column(
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
           child: Row(
             children: [
-              for (final f in _filters)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(f),
-                    selected: _filter == f,
-                    onSelected: (_) => setState(() => _filter = f),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final f in filters)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(f),
+                            selected: _filter == f,
+                            onSelected: (_) => setState(() => _filter = f),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: 'Manage categories',
+                icon: const Icon(Icons.tune),
+                onPressed: _manageCategories,
+              ),
             ],
           ),
         ),

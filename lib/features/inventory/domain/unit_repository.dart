@@ -6,6 +6,18 @@ class UnitException implements Exception {
   String toString() => message;
 }
 
+/// Suggested unit for a new product. Only a starting point; the user can change it.
+/// TODO(OI-xx): confirm default units per category with the client.
+const kDefaultUnitByCategory = {
+  'Cake': 'pcs',
+  'Cookie': 'kg',
+  'Limited': 'pcs',
+  'Special': 'pcs',
+};
+
+String defaultUnitFor(String category) =>
+    kDefaultUnitByCategory[category] ?? 'pcs';
+
 /// Units a product can use (kg, pcs, ...).
 /// In-memory for now, like MenuRepository. Swap the bodies for Supabase
 /// calls on public.units when the menu is wired to the database.

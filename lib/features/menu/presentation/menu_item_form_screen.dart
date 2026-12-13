@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../inventory/domain/unit_repository.dart';
 import '../../inventory/presentation/manage_units_dialog.dart';
 import '../data/menu_repository.dart';
+import '../domain/category_repository.dart';
 
 // Matches the phone edit screen: Name, Category, Description, Unit, Stock,
 // Remove by, Price, Save Changes.
@@ -18,6 +19,8 @@ class MenuItemFormScreen extends StatefulWidget {
 class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   final _repo = MenuRepository();
   late final _unitRepo = UnitRepository(isInUse: _repo.isUnitInUse);
+  // Must be declared before _category, which reads it.
+  late final _categoryRepo = CategoryRepository(menu: _repo);
   late final _name = TextEditingController(text: widget.item?.name ?? '');
   late final _description = TextEditingController(
     text: widget.item?.description ?? '',
@@ -28,9 +31,16 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   late final _price = TextEditingController(
     text: widget.item?.price?.toStringAsFixed(2) ?? '',
   );
-  late String _category = widget.item?.category ?? kMenuCategories.first;
-  late String _unit = widget.item?.unit ?? _unitRepo.units.first;
+  late String _category =
+      widget.item?.category ?? _categoryRepo.categories.first;
+  late String _unit = widget.item?.unit ?? defaultUnitFor(_category);
   late DateTime? _removeBy = widget.item?.removeBy;
+
+  // Once the user picks a unit, changing the category stops overriding it.
+  bool _unitChosenByUser = false;
+
+  // True when editing an existing item and its unit has been changed.
+  bool get _unitChanged => widget.item != null && _unit != widget.item!.unit;
 
   @override
   void dispose() {
@@ -108,10 +118,16 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
             initialValue: _category,
             decoration: const InputDecoration(labelText: 'Category'),
             items: [
-              for (final c in kMenuCategories)
+              for (final c in _categoryRepo.categories)
                 DropdownMenuItem(value: c, child: Text(c)),
             ],
-            onChanged: (v) => setState(() => _category = v ?? _category),
+            onChanged: (v) => setState(() {
+              _category = v ?? _category;
+              // New items follow the category's default unit until the user picks one.
+              if (!_unitChosenByUser && widget.item == null) {
+                _unit = defaultUnitFor(_category);
+              }
+            }),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -119,16 +135,25 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
             decoration: const InputDecoration(labelText: 'Description'),
           ),
           const SizedBox(height: 12),
-          // Key rebuilds the dropdown when the unit list changes.
+          // Key includes the selected unit, so the dropdown rebuilds when
+          // the category changes it, and when the unit list changes.
           DropdownButtonFormField<String>(
-            key: ValueKey(_unitRepo.units.join(',')),
+            key: ValueKey('$_unit|${_unitRepo.units.join(',')}'),
             initialValue: _unit,
-            decoration: const InputDecoration(labelText: 'Unit'),
+            decoration: InputDecoration(
+              labelText: 'Unit',
+              helperText: _unitChanged && (widget.item?.stock ?? 0) > 0
+                  ? 'Changing the unit does not convert existing stock.'
+                  : null,
+            ),
             items: [
               for (final u in _unitRepo.units)
                 DropdownMenuItem(value: u, child: Text(u)),
             ],
-            onChanged: (v) => setState(() => _unit = v ?? _unit),
+            onChanged: (v) => setState(() {
+              _unit = v ?? _unit;
+              _unitChosenByUser = true;
+            }),
           ),
           Align(
             alignment: Alignment.centerRight,

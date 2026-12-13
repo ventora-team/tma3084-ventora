@@ -1,5 +1,7 @@
 const kMenuCategories = ['Limited', 'Cake', 'Cookie', 'Special'];
 
+const kUnassignedCategory = 'Unassigned';
+
 class MenuItem {
   MenuItem({
     required this.id,
@@ -72,6 +74,17 @@ class MenuRepository {
 
   void save(MenuItem item) {
     if (!_items.contains(item)) _items.add(item);
+  }
+
+  /// Number of menu items in this category.
+  int countInCategory(String category) =>
+      _items.where((i) => i.category == category).length;
+
+  /// Moves every item in [from] to [to]. Used when a category is removed.
+  void moveItemsToCategory(String from, String to) {
+    for (final i in _items) {
+      if (i.category == from) i.category = to;
+    }
   }
 
   /// True if any product uses this unit. Used by UnitRepository.
