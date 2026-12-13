@@ -1,4 +1,3 @@
-
 class Voucher {
   int? id;
   String code;
@@ -32,8 +31,7 @@ class Voucher {
 
   // Automatically detects whether the voucher has expired.
   String get displayStatus {
-    if (expiresAt != null &&
-        !DateTime.now().isBefore(expiresAt!)) {
+    if (expiresAt != null && !DateTime.now().isBefore(expiresAt!)) {
       return 'Expired';
     }
 
