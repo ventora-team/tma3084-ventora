@@ -86,14 +86,14 @@ class _VoucherPageState extends State<VoucherPage> {
           ..addAll(loadedVouchers);
         _isLoading = false;
       });
-        } catch (error) {
+    } catch (error) {
       if (!mounted) return;
 
       setState(() {
         _isLoading = false;
         _loadError = error.toString();
       });
-     }
+    }
   }
 
   // DATE FORMATTING
