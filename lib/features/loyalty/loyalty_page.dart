@@ -17,7 +17,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
   static const Color dark = Color(0xFF1B1110);
 
   final TextEditingController _phoneController = TextEditingController();
-  final SupabaseClient _supabase = Supabase.instance.client;
+  SupabaseClient get _supabase => Supabase.instance.client;
 
   bool _searched = false;
   bool _customerFound = false;
