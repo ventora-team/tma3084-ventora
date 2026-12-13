@@ -86,8 +86,11 @@ class _VoucherPageState extends State<VoucherPage> {
           ..addAll(loadedVouchers);
         _isLoading = false;
       });
-    } catch (error) {
-      if (!mounted) return;
+    } catch (error, stackTrace) {
+  print('VOUCHER LOAD ERROR: $error');
+  print(stackTrace);
+
+  if (!mounted) return;
 
       setState(() {
         _isLoading = false;

@@ -377,26 +377,29 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
                 final productId = int.parse('${product['id']}');
                 final productName = '${product['name']}';
 
-                return CheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  activeColor: pink,
-                  checkColor: Colors.black,
-                  title: Text(
-                    productName,
-                    style: const TextStyle(fontSize: 11, color: Colors.white),
+                return Material(
+                  color: dark,
+                  child: CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    activeColor: pink,
+                    checkColor: Colors.black,
+                    title: Text(
+                      productName,
+                      style: const TextStyle(fontSize: 11, color: Colors.white),
+                    ),
+                    value: _selectedProductIds.contains(productId),
+                    onChanged: (checked) {
+                      setState(() {
+                        if (checked == true) {
+                          _selectedProductIds.add(productId);
+                        } else {
+                          _selectedProductIds.remove(productId);
+                        }
+                      });
+                    },
                   ),
-                  value: _selectedProductIds.contains(productId),
-                  onChanged: (checked) {
-                    setState(() {
-                      if (checked == true) {
-                        _selectedProductIds.add(productId);
-                      } else {
-                        _selectedProductIds.remove(productId);
-                      }
-                    });
-                  },
                 );
               }),
             ],
