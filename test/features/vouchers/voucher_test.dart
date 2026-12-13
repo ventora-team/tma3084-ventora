@@ -1,13 +1,9 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mawar_cake_house/features/vouchers/voucher.dart';
 
 void main() {
   group('Voucher', () {
-    Voucher createVoucher({
-      DateTime? expiresAt,
-      String status = 'Active',
-    }) {
+    Voucher createVoucher({DateTime? expiresAt, String status = 'Active'}) {
       return Voucher(
         code: 'TEST10',
         discount: '10',
@@ -47,9 +43,7 @@ void main() {
     });
 
     test('returns Expired when expiry time is now', () {
-      final voucher = createVoucher(
-        expiresAt: DateTime.now(),
-      );
+      final voucher = createVoucher(expiresAt: DateTime.now());
 
       expect(voucher.displayStatus, 'Expired');
     });

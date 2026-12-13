@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -70,7 +69,7 @@ void main() {
             return http.Response('Test error', 500);
           }
 
-                    return http.Response(
+          return http.Response(
             jsonEncode(mockVouchers),
             200,
             headers: {'content-type': 'application/json'},
@@ -91,10 +90,7 @@ void main() {
     failVoucherRequest = false;
   });
 
-  Future<void> openPage(
-    WidgetTester tester, {
-    bool isOwner = true,
-  }) async {
+  Future<void> openPage(WidgetTester tester, {bool isOwner = true}) async {
     await tester.pumpWidget(
       MaterialApp(
         home: isOwner ? const VoucherPage() : const VoucherPage.staff(),

@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -30,11 +29,7 @@ void main() {
       httpClient: MockClient((request) async {
         if (request.url.path.endsWith('/rest/v1/products')) {
           if (failProductsRequest) {
-            return http.Response(
-              'Test error',
-              500,
-              request: request,
-            );
+            return http.Response('Test error', 500, request: request);
           }
 
           return http.Response(
@@ -134,11 +129,7 @@ void main() {
   testWidgets('displays edit voucher form with existing values', (
     tester,
   ) async {
-    await openForm(
-      tester,
-      voucher: existingVoucher(),
-      onResult: (_) {},
-    );
+    await openForm(tester, voucher: existingVoucher(), onResult: (_) {});
 
     expect(find.text('Edit Voucher'), findsOneWidget);
     expect(find.text('OLD10'), findsOneWidget);
@@ -189,39 +180,26 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Please select the start and end dates.'),
-      findsOneWidget,
-    );
+    expect(find.text('Please select the start and end dates.'), findsOneWidget);
   });
 
   testWidgets('rejects end date before start date', (tester) async {
     await openForm(
       tester,
-      voucher: existingVoucher(
-        startDate: '20/12/2026',
-        endDate: '10/12/2026',
-      ),
+      voucher: existingVoucher(startDate: '20/12/2026', endDate: '10/12/2026'),
       onResult: (_) {},
     );
 
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('End date cannot be before start date.'),
-      findsOneWidget,
-    );
+    expect(find.text('End date cannot be before start date.'), findsOneWidget);
   });
 
   testWidgets('loads available products when selected products is chosen', (
     tester,
   ) async {
-    await openForm(
-      tester,
-      voucher: existingVoucher(),
-      onResult: (_) {},
-    );
+    await openForm(tester, voucher: existingVoucher(), onResult: (_) {});
 
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
@@ -235,11 +213,7 @@ void main() {
   });
 
   testWidgets('shows message when no product is selected', (tester) async {
-    await openForm(
-      tester,
-      voucher: existingVoucher(),
-      onResult: (_) {},
-    );
+    await openForm(tester, voucher: existingVoucher(), onResult: (_) {});
 
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
@@ -253,20 +227,13 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Please select at least one product.'),
-      findsOneWidget,
-    );
+    expect(find.text('Please select at least one product.'), findsOneWidget);
   });
 
   testWidgets('shows empty message when no products exist', (tester) async {
     mockProducts = [];
 
-    await openForm(
-      tester,
-      voucher: existingVoucher(),
-      onResult: (_) {},
-    );
+    await openForm(tester, voucher: existingVoucher(), onResult: (_) {});
 
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
