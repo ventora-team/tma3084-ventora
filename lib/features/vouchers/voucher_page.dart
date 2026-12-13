@@ -86,17 +86,14 @@ class _VoucherPageState extends State<VoucherPage> {
           ..addAll(loadedVouchers);
         _isLoading = false;
       });
-    } catch (error, stackTrace) {
-      print('VOUCHER LOAD ERROR: $error');
-      print(stackTrace);
-
+        } catch (error) {
       if (!mounted) return;
 
       setState(() {
         _isLoading = false;
         _loadError = error.toString();
       });
-    }
+     }
   }
 
   // DATE FORMATTING

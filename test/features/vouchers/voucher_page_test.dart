@@ -62,8 +62,6 @@ void main() {
       url: 'http://localhost:54321',
       publishableKey: 'test-key',
       httpClient: MockClient((request) async {
-        print('MOCK REQUEST: ${request.method} ${request.url}');
-
         if (request.url.path.endsWith('/rest/v1/vouchers')) {
           if (failVoucherRequest) {
             return http.Response('Test error', 500);
