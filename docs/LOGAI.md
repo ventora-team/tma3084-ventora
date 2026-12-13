@@ -63,3 +63,240 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `deno test --allow-env` in `supabase/functions/gemini-test`: 10 passed; the live function answered the browser pre-check with 405 before the change. Deployed 19 Nov (version 8): pre-check 200 with CORS headers, public key and no login still 401.
   - Web build served locally: login screen and its empty-field check work in the browser. Signed-in run with the live AI (20 Nov, Nasriq): real draft returned.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/21
+
+
+## AI-004
+
+- **Date:** 29 Nov 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Project structure (`lib/` restructure into `app/`, `core/`, `features/`), order deposit and allergy rules, and the split of login, reply and complaint pages out of `router.dart` (SRS Section 3.1 and FR-03, FR-05, FR-11)
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked how to restructure the Flutter `lib/` folder into feature folders, how to move files safely with Git on Windows, how to split `router.dart`, how to fix analyzer, format and coverage errors in CI, and how to extract the deposit and allergy rules into a testable file.
+- **AI Output Summary:** A proposed folder layout; PowerShell and Git commands for moving files; code for `order_rules.dart` and its unit tests; widget test drafts for the order form; import fixes after the split; a PR description and template answers.
+- **Human Refinement & Debugging:**
+  - Ran every command myself and pasted the output back when something failed (a PowerShell parse error, a wrong `Select-String` flag, and a wrong branch name). Each fix was checked against the real output.
+  - Corrected a first test that used a positional field index, which failed; changed it to a label-based finder.
+  - Checked `pubspec.yaml` before accepting the analyzer's advice on the `material_ui` import.
+  - Kept `LoginScreen` (wireframe) and did not delete it, because it is a team decision.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed .`: 0 changes.
+  - `flutter analyze`: no issues.
+  - `flutter test`: 16 passed, 1 skipped (release-to-reply, pending a team decision).
+  - CI on the refactor PR: format, analyze, tests and coverage passed.
+  - PR: [https://github.com/ventora-team/tma3084-ventora/pull/29] (reviewer: `<teammate name>`)
+
+## AI-005
+
+- **Date:** 29 Nov 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Supabase migration history (`supabase/migrations/`) and the admin role (FR-11, SRS Section 3.2.5)
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked how to resolve a Supabase CLI error ("Remote migration versions not found in local migrations directory"), how to check which migrations the team database had applied, how to rename the local migration files to match, and how to write a migration that adds an admin role with owner-only role changes and one owner.
+- **AI Output Summary:** An explanation of the CLI error; PowerShell commands to list migration history and rename six files; a draft migration (`admin_role`) that allows the admin role value, makes `is_owner()` accept admin, blocks non-owners from changing roles, and keeps one owner; a SQL check of the constraint.
+- **Human Refinement & Debugging:**
+  - Did not run the suggested `migration repair` or `db pull` commands, because they change shared state. Checked the history with the team first.
+  - Found an early SQL run had gone to the test project, not the team project, and stopped; the team project was checked by its reference ID before any push.
+  - Corrected the AI's assumption that several owners were allowed: the owner confirmed one owner, and the migration was changed to match.
+  - Ran a dry run before every push and checked the output.
+- **Verification & GitHub PR Link:**
+  - `supabase db push --remote --dry-run` after the rename: "Remote database is up to date."
+  - Migration `admin_role`: applied to the team project; constraint checked (owner, admin, staff).
+  - PR for the rename: #33. PR for the admin role: #34.
+  - Reviewer: <teammate name>
+
+## AI-006
+
+- **Date:** 29 Nov 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Activity log (FR-12, SRS Section 3.2.5): `supabase/migrations/20261129000100_activity_log.sql`
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked how to create an owner-only activity log table with a single function for recording events, so the app cannot edit history (NFR-11), using the allowed event types from the SRS.
+- **AI Output Summary:** A migration with an `activity_log` table, a check on the allowed event types, row-level security for owner-only reads, revoked direct writes, and a `log_event()` function that records the signed-in user's own action; the matching grants.
+- **Human Refinement & Debugging:**
+  - Checked the migration for the six expected statements (table, policy, two revokes, function, grant) before opening the PR.
+  - Caught a commit that reported an empty file; confirmed the file had 31 lines before pushing.
+  - Ran the dry run against the team project; it listed only this migration.
+  - Did not apply it until the PR was reviewed and approved.
+- **Verification & GitHub PR Link:**
+  - Dry run: lists only `20261129000100_activity_log.sql`.
+  - Migration applied: <pending until merged>
+  - PR: <https://github.com/ventora-team/tma3084-ventora/pull/36>
+  - Reviewer: <teammate name>
+
+## AI-007
+
+- **Date:** 30 Nov 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Owner-only staff server functions (FR-11, SRS Section 3.2.5): `supabase/functions/admin-set-active/`, `supabase/functions/admin-create-staff/`, `supabase/functions/_shared/owner.ts`
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked how to write two owner-only Supabase Edge Functions that deactivate or reactivate a staff account and create a staff account with the owner's password, using the caller's own token for the owner check, the service key for the writes, and the activity log for every change.
+- **AI Output Summary:** Draft functions following the existing gemini-test pattern (CORS, POST-only, database check before any work); a shared helper for the owner check and the caller id; unit tests for the refusal paths, the owner-deactivation block and the username and password rules; a rollback when the log write fails.
+- **Human Refinement & Debugging:**
+  - Caught a logging error in the first draft: the `log_event` call used the service key, where `auth.uid()` is null, so the log would have failed. Changed the functions to write to `activity_log` directly with the service key, and kept the table append-only for everyone else.
+  - Removed two empty placeholder functions that had been committed by mistake, before the PR was opened.
+  - Ran `deno test` for both functions (5 and 6 passed) after installing Deno.
+  - Kept the owner's own account from being deactivated, as the team agreed.
+- **Verification & GitHub PR Link:**
+  - `deno test --allow-env`: 11 passed (5 set-active, 6 create-staff).
+  - Live project: not yet tested; manual checks listed in the PR (create, deactivate, owner refusal, deactivated sign-in refused).
+  - Not deployed yet. Deploy after approval.
+  - PR: <[https://github.com/ventora-team/tma3084-ventora/pull/37]>
+  - Reviewer: <teammate name>
+
+## AI-008
+
+- **Date:** 1 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** Persistent complaints storage, network Retry on handover, and owner complaints list details (FR-AI-02, Issue #12): `supabase/migrations/20261201000000_complaints.sql`, `lib/features/complaints/`, `lib/features/ai/presentation/reply_page.dart`, `lib/main.dart`, `lib/app/router.dart`
+- **AI Tool & Model Used:** Antigravity, Gemini
+- **Specification / Prompt Provided:** Continue Nasriq's assigned part with FR-AI-02 persistence: replace the in-memory Demo 1 complaint list with a Supabase `complaints` table and RLS (staff can insert new complaints only; only owner/admin can read, update, or release), show who flagged each complaint (AI or staff name), flagged time, status (`New` / `Handled`), handled time, filters, and keep the customer message on screen with a `Retry` button when saving fails instead of falling back to an AI draft.
+- **AI Output Summary:** SQL migration `20261201000000_complaints.sql` with `complaints` table and RLS policies; `ComplaintStore` interface with `MemoryComplaintStore` and `SupabaseComplaintStore`; updated `ComplaintBox` async operations (`load`, `add`, `markHandled`, `release`); updated `ReplyPage` complaint error + `Retry` state; updated `ComplaintsPage` with `All`/`New`/`Handled` filters, timestamps, staff/AI flagger label, `handled_at`, and load/update error handling; unit and widget tests in `test/widget_test.dart`.
+- **Human Refinement & Debugging:**
+  - Removed `.select()` after `.insert()` in `SupabaseComplaintStore.add` so staff `INSERT`-only RLS does not fail trying to read back the inserted row.
+  - Added named foreign-key constraints (`complaints_flagged_by_fkey`, `complaints_handled_by_fkey`) so PostgREST joins to `profiles` resolve unambiguously.
+  - Updated existing widget test assertions to match the new `Flagged by AI` label and async `markHandled` completion.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test` passed on branch `feature/FR-AI-02-complaints`.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/40 (reviewer: `TheCruelz`)
+
+## AI-009
+
+- **Date:** 1 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** FR-AI-01 full flow: menu/availability context, financial number redaction, 10 s timeout, and `ai_approval` logging (`supabase/functions/gemini-test/`, `lib/features/ai/`, `lib/app/router.dart`, `lib/main.dart`)
+- **AI Tool & Model Used:** Antigravity, Gemini
+- **Specification / Prompt Provided:** Finish FR-AI-01 (Issue #11) acceptance criteria: include current available/sold-out menu items in the Gemini prompt without prices, strip financial numbers (currency amounts, deposits, payments, balances) before sending to AI, enforce a 10-second timeout budget (NFR-01), and record `ai_approval` events via `log_event()` when staff tap "Approve and copy".
+- **AI Output Summary:** Added `stripFinancialNumbers` and `formatMenuContext` plus Supabase `products` fetch (and sanitized `body.menu` fallback) and 7.5 s Gemini timeout in `gemini-test/index.ts`; added client-side `stripFinancialNumbers`, `MenuRepository` availability payload (no prices), 10 s timeout, and `logAiApproval()` in `ai_service.dart`; wired `onApproved` / `onAiApproved` in `ReplyPage`, `HomePage`, and `main.dart`; added Deno and Flutter tests.
+- **Human Refinement & Debugging:**
+  - Read `products` from Supabase first and fall back to `MenuRepository` names/availability only if `products` is empty, so local menu availability toggles work while `MenuScreen` is still in-memory.
+  - Made `logAiApproval()` best-effort so clipboard copy always succeeds even on a slow or offline network.
+- **Verification & GitHub PR Link:**
+  - `deno test --allow-env supabase/functions/gemini-test`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test` passed on branch `feature/FR-AI-01-full-flow`.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/41 (reviewer: `TheCruelz`)
+
+---
+
+## AI-010
+
+- **Date:** 8 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** M3/M4 test suite expansion, test/defect logs, and user manual draft (`test/features/ai/ai_service_test.dart`, `test/features/complaints/complaint_box_test.dart`, `test/widget_test.dart`, `docs/LOGTEST.md`, `docs/LOGD.md`, `docs/USER_MANUAL.md`)
+- **AI Tool & Model Used:** Antigravity, Gemini
+- **Specification / Prompt Provided:** Fast-track Nasriq's M3 and M4 deliverables on a clean branch off `develop`: expand Flutter tests past the 50-test / 60%-coverage course threshold, populate `docs/LOGTEST.md` and `docs/LOGD.md` with verified tests and resolved defects, and draft `docs/USER_MANUAL.md` for `v1.0.0`.
+- **AI Output Summary:** Added 15 new unit and widget tests (`ai_service_test.dart`, `complaint_box_test.dart`, and 3 `widget_test.dart` cases covering blank input, daily limit fallback, `Handled` filter, owner release snackbar, and sign-out callback); populated `docs/LOGTEST.md` (`TC-NAS-01`..`04`) and `docs/LOGD.md` (`DEF-001`..`006`); drafted `docs/USER_MANUAL.md`.
+- **Human Refinement & Debugging:**
+  - Kept the existing skipped `release to reply` test untouched after verifying `router.dart` only renders `Reply` on staff tabs and `Complaints` on owner/admin tabs, testing the live owner snackbar (`Reply is a staff tab.`) instead.
+  - Only marked executed local/live tests as `Pass` in `docs/LOGTEST.md`; left the 20-question `test-ai-quality.ps1` and live authenticated RLS tests as `Not Run`.
+- **Verification & GitHub PR Link:**
+  - `deno test --allow-env` across `gemini-test`, `admin-create-staff`, and `admin-set-active`: 26 passed (14 + 6 + 6).
+  - `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, and `flutter test --coverage`: 0 format/analyze issues, 53 passed, 1 skipped, 72.85% line coverage (`864/1186` lines).
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/44 (merged `83826a1`, reviewed by `TheCruelz`)
+
+---
+
+## AI-011
+
+- **Date:** 9 Dec 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Staff & Roles screen restyle, owner-only account removal, Activity Log screen, and admin tab layout (FR-11, FR-12, SRS Section 3.2.5): `lib/features/admin/presentation/staff_roles_page.dart`, `lib/features/admin/presentation/admin_page.dart`, `lib/features/admin/presentation/activity_log_page.dart`, `supabase/functions/admin-delete-staff/index.ts`, `.gitignore`
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked for a Flutter staff list that shows each name with role and activate/deactivate controls, matching a team mockup; an owner-only remove that deletes the login account through an Edge Function; a read-only Activity Log screen; a phone layout for the Admin tab with the portal header and section tabs; and step-by-step Git commands to commit, push and open a pull request against `develop`.
+- **AI Output Summary:** Full rewrites of the staff page and Admin page; a new Activity Log page that reads the latest 100 `activity_log` rows; a new `admin-delete-staff` Edge Function (owner only, blocks removing the owner or yourself, deletes the auth user first, then writes the log); a `.gitignore` line for `supabase/.temp/`; a PR description and checklist wording.
+- **Human Refinement & Debugging:**
+  - Build failed twice from pasted partial edits (a leftover block after the new method, then an unmatched bracket). Replaced the whole file each time instead of patching it.
+  - The staff names did not show on the phone. Diagnosed as the name being squeezed by the row's buttons; moved the controls to a second line.
+  - The restyle broke three widget tests: the registration fields were moved above reset password, so the tests' position-based finders hit the wrong fields, and the heading text changed casing. Restored the original section order and heading text rather than editing the tests.
+  - Fixed a CI lint failure (`unnecessary_underscores`) in the Activity Log page.
+  - Checked the `pubspec.lock` diff before committing: only transitive package versions changed (`listen`, `meta`, `test_api`), so it was left out.
+  - Corrected an AI suggestion to use `echo` for `.gitignore`, which can write UTF-16 in Windows PowerShell; used `Add-Content -Encoding utf8` instead.
+  - Checked the staged file list before committing: no Windows generated files and no `supabase/.temp/`.
+  - Checked the branch history and recent PRs before choosing the base branch; the branch was cut from `develop`, so the PR targets `develop`, not `main`.
+- **Verification & GitHub PR Link:**
+  - `supabase functions deploy admin-delete-staff` to the team project: deployed.
+  - Android emulator (`emulator-5556`): staff names and controls display correctly after the layout fix.
+  - Owner remove of `testuser2`: successful.
+  - Activity Log screen shows the removal entry: done.
+  - `dart format --output=none --set-exit-if-changed lib test`: 0 changed (29 files).
+  - `flutter analyze`: no issues.
+  - `flutter test`: 38 passed, 1 skipped (release-to-reply, pending team decision).
+  - `flutter test test/features/admin/staff_roles_page_test.dart`: all passed.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/47
+  - Reviewer: Boci0 (requested)
+
+---
+
+## AI-012
+
+- **Date:** 9 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** Release APK `INTERNET` permission, `SUS-T01` accessibility fixes (`WCAG 2.2 AA`, `200%` text scaling, tooltip labels), and M3 docs sync (`android/app/src/main/AndroidManifest.xml`, `lib/core/theme/theme.dart`, `lib/features/auth/presentation/login_screen.dart`, `lib/features/orders/presentation/order_list_screen.dart`, `lib/features/menu/presentation/menu_screen.dart`, `lib/features/ai/presentation/reply_page.dart`, `test/features/accessibility_test.dart`, `docs/`)
+- **AI Tool & Model Used:** Antigravity, Gemini
+- **Specification / Prompt Provided:** Fix release APK network login failure (`INTERNET` permission), fix all `SUS-T01` contrast/label/`200%` text-scale overflow failures with regression tests, and update `LOGTEST.md`, `LOGD.md`, `LOGAI.md`, and `BACKEND_SUPABASE.md` to match merged `develop`.
+- **AI Output Summary:** Added `android.permission.INTERNET` to main `AndroidManifest.xml` (PR #45); added accessible `kOnPink` and `#6B5F5B` hint colors, password visibility tooltip, and `200%`-scale scroll/wrapping layouts plus `accessibility_test.dart` (PR #46); synced M3 test, defect, and backend docs.
+- **Human Refinement & Debugging:**
+  - Verified live release APK login, `0.038 MB` 10-min session data, `251 ms` cold start, and offline `Retry` on `vivo V2507A` (Android 16) before logging results.
+  - Checked contrast ratios (`5.46:1` button, `5.38:1` hint) and `360x780` `200%`-scale layout on all 5 primary screens.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed .`, `flutter analyze --no-pub`, `flutter test --no-pub --coverage` (`56` passed, `1` skipped, `75.19%` line coverage `909/1209`), and `deno test` (`26` passed) green on `develop` (`c78be7f`).
+  - PRs: https://github.com/ventora-team/tma3084-ventora/pull/45 (`1cb7a57`), https://github.com/ventora-team/tma3084-ventora/pull/46 (`c78be7f`), reviewed by `TheCruelz`; docs sync in PR #48.
+
+---
+
+## AI-013
+
+- **Date:** 10 Dec 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Wide-screen navigation (900px and wider): `lib/app/router.dart`, `lib/features/admin/presentation/admin_page.dart`
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Asked for a left sidebar on Windows that matches the team's mockup, with the owner's 5 items and Admin's 4 sections underneath, staff's 6 flat items, and the phone layout unchanged.
+- **AI Output Summary:** Replaced `router.dart` and `admin_page.dart` in full. The sidebar is built from the same role list as the bottom bar. Admin's section state moved from `AdminPage` to `HomePage`, and the old duplicate sidebar in `AdminPage` was removed.
+- **Human Refinement & Debugging:**
+  - Commit for the sidebar landed on the FR-12 branch by mistake. Moved it to a new branch cut from `develop` using a separate worktree, and reset FR-12 to its pushed state.
+  - [Add any build or layout errors you hit and how you fixed them, or delete this bullet.]
+- **Verification & GitHub PR Link:**
+  - [`dart format lib test`: result]
+  - [`flutter analyze`:No issues found! ]
+  - [`flutter run -d windows`: owner shows 5 items, Admin expands to 4; staff shows 6 flat items. Confirm each one you actually tested.]
+  - [Window resized below 900px: bottom bar and Admin chips return. Only tick if tested.]
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/50
+  - Reviewer: Boci0 (requested)
+
+## AI-014
+
+- **Date:** 11 Dec 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Staff role change (FR-11): `supabase/functions/admin-set-role/index.ts`
+- **AI Tool & Model Used:** Claude (chat assistant)
+- **Specification / Prompt Provided:** Owner-only Edge Function that changes a staff account to admin or back to staff, blocks changes to the owner account and the owner's own role, and writes an activity log entry with both names.
+- **AI Output Summary:** One new function. It changes the role with the owner's token so the database rules apply, writes the activity log with the service key, and reverts the role if the log write fails.
+- **Human Refinement & Debugging:**
+  - Rebuilt the PR branch from the FR-11 commit after the inventory commit was added to it by mistake.
+- **Verification & GitHub PR Link:**
+  - CI checks passed on PR #51.
+  - Deployed to team project: yes
+  - Emulator test as owner: works
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/51
+  - Reviewer: boci
+
+## AI-015
+
+- **Date:** 12 Dec 2026
+- **Owner:** Adam Zackery (Team Leader)
+- **Target Feature / Module:** Inventory (FR-07): `lib/features/inventory/` (domain and presentation), `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`, `lib/features/menu/data/menu_repository.dart`, `lib/features/menu/presentation/menu_item_form_screen.dart`, `supabase/migrations/20261212000000_inventory_batches.sql`, `supabase/migrations/20261212010000_inventory_units.sql`
+- **AI Tool & Model Used:** Claude 
+- **Specification / Prompt Provided:** Build FR-07 from SRS v0.1 and client decision C3: batches per product (received date, replace-by date, quantity), stock as the sum of live, unexpired batches, sold out at zero, soft-delete for Remove batch. Add a units list (kg, pcs) that owner, admin and staff can add to and remove from. Build one Inventory screen used by owner (Admin tab) and staff (bottom bar), with only navigation different.
+- **AI Output Summary:** Two migrations: units table with kg and pcs, a unit foreign key on products, and an `inventory_batch` table with a `product_stock` view and RLS for active owner, admin and staff. Dart code: in-memory inventory and unit repositories, the Inventory page with filters, expandable product cards, batch add and remove, and a sold-out section, a Manage units dialog, and a unit dropdown on the menu item form. Data is in memory until the Supabase wiring PR.
+- **Human Refinement & Debugging:**
+  - First migration draft used `uuid` for `product_id`. The database rejected it (42804) because `products.id` is `bigint`. Changed to `bigint`, and added the `active = true` check after checking the `profiles` columns.
+  - Manage units dialog threw "Cannot hit test a render box with no size". Traced the first error in the run log to the Add button inside a `Row`, and replaced that layout with a `Column`.
+  - Analyzer warnings (unreachable switch case, prefer initializing formal) fixed by hand.
+  - CI format check failed on four files. Fixed with `dart format`, amended into the feature commit.
+  - Feature branch was first created from the FR-11 branch by mistake. Rebuilt it from `develop` with cherry-pick, and reset the FR-11 PR to its own commit.
+  - Owner checks on emulator: passed (Admin → Inventory, batches, units).
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed lib`: 
+  - `flutter analyze`: 
+  - Owner checks on emulator: passed (Admin → Inventory, batches, units).
+  - CI on PR: passed.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/52 (merged into `develop`)
+  - Reviewer: boci

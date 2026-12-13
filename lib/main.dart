@@ -1,9 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'ai.dart';
-import 'complaints.dart';
-import 'pages.dart';
+import 'app/session.dart';
+import 'features/auth/presentation/login_screen.dart';
+import 'features/ai/data/ai_service.dart';
+import 'features/complaints/data/supabase_complaint_store.dart';
+import 'features/complaints/domain/complaint_box.dart';
+import 'app/router.dart';
+import 'core/theme/theme.dart';
 
 const supabaseUrl = 'https://pdnhqcjlyszohoxnxzeg.supabase.co';
 
@@ -13,15 +17,32 @@ const supabaseKey = 'sb_publishable_vRkxG31woLGV4b4GakiGGw_zWkYL-Uk';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
-  runApp(MawarApp(complaints: ComplaintBox()));
+  runApp(MawarApp(complaints: ComplaintBox(store: SupabaseComplaintStore())));
 }
 
-/// Supabase has no username login, so each username maps to a hidden email (docs/BACKEND_SUPABASE.md).
-Future<void> signInWithUsername(String username, String password) =>
-    Supabase.instance.client.auth.signInWithPassword(
-      email: '${username.trim().toLowerCase()}@mawarcake.example.com',
-      password: password,
-    );
+Future<void> signInWithUsername(String username, String password) async {
+  final auth = Supabase.instance.client.auth;
+  final res = await auth.signInWithPassword(
+    email: '${username.trim().toLowerCase()}@mawarcake.example.com',
+    password: password,
+  );
+  final userId = res.user!.id;
+  final row = await Supabase.instance.client
+      .from('profiles')
+      .select('role, active')
+      .eq('id', userId)
+      .single();
+
+  if (row['active'] != true) {
+    await auth.signOut();
+    throw Exception('inactive account');
+  }
+  currentRole.value = switch (row['role']) {
+    'owner' => Role.owner,
+    'admin' => Role.admin,
+    _ => Role.staff,
+  };
+}
 
 class MawarApp extends StatelessWidget {
   const MawarApp({super.key, required this.complaints});
@@ -33,15 +54,23 @@ class MawarApp extends StatelessWidget {
     final auth = Supabase.instance.client.auth;
     return MaterialApp(
       title: 'Mawar Cake House',
-      theme: ThemeData(colorSchemeSeed: Colors.pink),
+      theme: mawarTheme(),
       home: StreamBuilder<AuthState>(
         stream: auth.onAuthStateChange,
         builder: (context, _) => auth.currentSession == null
-            ? const LoginPage(signIn: signInWithUsername)
+            ? LoginScreen(
+                onSignIn: (username, password, rememberMe) =>
+                    signInWithUsername(username, password),
+              )
             : HomePage(
                 draft: draftWithSupabase,
                 complaints: complaints,
-                onSignOut: auth.signOut,
+                onAiApproved: logAiApproval,
+                onSignOut: () async {
+                  complaints.clearLocal();
+                  currentRole.value = Role.staff;
+                  await auth.signOut();
+                },
               ),
       ),
     );
