@@ -1,0 +1,52 @@
+# Save this file as .github/workflows/supabase-keepalive.yml in the repo.
+#
+# Purpose: keep the team Supabase project (free plan) active.
+# Free projects pause after 7 days of low activity.
+# This job runs every 3 days and makes ONE read-only request.
+# It never writes data. It uses only the anon key, stored as a GitHub secret.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL       = https://pdnhqcjlyszohoxnxzeg.supabase.co
+#   SUPABASE_ANON_KEY  = the anon (public) key of the TEAM project only
+
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "0 2 */3 * *" # every 3 days at 02:00 UTC
+  workflow_dispatch: # allows a manual run from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping team Supabase project (read only)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::SUPABASE_URL or SUPABASE_ANON_KEY secret is missing"
+            exit 1
+          fi
+
+          # Safety check: refuse to run against the test project.
+          if [[ "$SUPABASE_URL" != *"pdnhqcjlyszohoxnxzeg"* ]]; then
+            echo "::error::SUPABASE_URL is not the team project. Stopping."
+            exit 1
+          fi
+
+          # Fails the job (non-2xx status) if the project is paused,
+          # the view is missing, or the key is wrong.
+          curl --fail --silent --show-error \
+            --max-time 30 \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/public_menu?select=*&limit=1" \
+            -o /dev/null
+
+          echo "Supabase ping OK at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
