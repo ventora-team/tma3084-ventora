@@ -1,0 +1,102 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/session.dart';
+import '../../inventory/presentation/inventory_page.dart';
+import '../../vouchers/voucher_page.dart';
+import 'activity_log_page.dart';
+import 'staff_roles_page.dart';
+
+/// Admin sections. Phones show them as chips; wide screens show them in the sidebar.
+const adminSections = <(String, IconData)>[
+  ('Staff & Roles', Icons.group_outlined),
+  ('Inventory', Icons.inventory_2_outlined),
+  ('Voucher', Icons.local_offer_outlined),
+  ('Activity Log', Icons.history),
+];
+
+/// Owner's Admin tab.
+class AdminPage extends StatelessWidget {
+  const AdminPage({
+    super.key,
+    required this.section,
+    required this.onSectionChanged,
+    required this.showTabs,
+  });
+
+  final int section;
+  final ValueChanged<int> onSectionChanged;
+  final bool showTabs;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showTabs) ...[_header(context), _tabBar()],
+        Expanded(child: _body()),
+      ],
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Mawar Cake House',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            'MANAGEMENT PORTAL',
+            style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Phone: horizontal row of section tabs.
+  Widget _tabBar() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          for (var i = 0; i < adminSections.length; i++) ...[
+            ChoiceChip(
+              label: Text(adminSections[i].$1),
+              selected: i == section,
+              onSelected: (_) => onSectionChanged(i),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _body() {
+    final i = section < adminSections.length ? section : 0;
+    final label = adminSections[i].$1;
+
+    if (label == 'Staff & Roles') {
+      return StaffRolesPage(isOwner: currentRole.value == Role.owner);
+    }
+    if (label == 'Inventory') {
+      return const InventoryPage();
+    }
+    if (label == 'Voucher') {
+      return const VoucherPage(isOwner: true);
+    }
+    if (label == 'Activity Log') {
+      return const ActivityLogPage();
+    }
+
+    return Center(child: Text('$label is not built yet.'));
+  }
+}
