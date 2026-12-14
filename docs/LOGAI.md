@@ -300,3 +300,16 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - CI on PR: passed.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/52 (merged into `develop`)
   - Reviewer: boci
+
+---
+
+## AI-016
+
+- **Date:** 14 Dec 2026
+- **Owner:** Md Habibullah Habib (FR-08)
+- **Target Feature / Module:** Public QR menu review follow-up
+- **AI Tool Used:** ChatGPT (OpenAI)
+- **Specification / Prompt Provided:** Apply the QR-menu review feedback, retain Netlify, document the read-only public menu and poster fallback, and do not merge the PR.
+- **AI Output Summary:** Formatted HTML, JavaScript and CSS; simplified the public Supabase configuration; replaced draft setup notes with local-run and Netlify instructions; documented the poster-image provenance and limitations.
+- **Human Refinement & Debugging:** Pending author review. Prices, image permissions and deployment remain separate release checks.
+- **Verification & GitHub PR Link:** Prettier and Node checks passed. Local tests covered populated, empty and failed responses, search, category filtering, and bundled poster images. Read-only query to the team's public_menu: HTTP 200, 1 rows. [PR #55](https://github.com/ventora-team/tma3084-ventora/pull/55)
