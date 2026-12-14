@@ -1,4 +1,4 @@
-// One test call to Google Gemini. The key lives only in Supabase secrets:
+// Drafts customer replies via Google Gemini. The key lives only in Supabase secrets:
 //   supabase secrets set GEMINI_API_KEY=...
 // Supabase's verify_jwt also lets the public anon key through, so the function itself
 // checks that the caller is an active staff member before using the AI quota.
@@ -8,10 +8,92 @@
 const GEMINI_URL =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 
+export interface MenuEntry {
+  name: string;
+  category?: string;
+  available: boolean;
+  sizes?: string[];
+}
+
 export function extractText(body: unknown): string {
   // deno-lint-ignore no-explicit-any
   const parts = (body as any)?.candidates?.[0]?.content?.parts ?? [];
   return parts.map((p: { text?: string }) => p.text ?? "").join("").trim();
+}
+
+// Financial numbers (currency amounts, deposits, payments, balances) never go to Gemini (AI-02).
+export function stripFinancialNumbers(text: string): string {
+  return text
+    .replace(/\b(?:RM|MYR)\s*\d+(?:[.,]\d+)?/gi, "[amount]")
+    .replace(/\$\s*\d+(?:[.,]\d+)?/g, "[amount]")
+    .replace(
+      /\b(deposit|payment|paid|balance|total|price|refund)\b([^.\n]{0,20}?)\d+(?:[.,]\d+)?%?/gi,
+      "$1$2[amount]",
+    );
+}
+
+export function formatMenuContext(items: MenuEntry[]): string {
+  if (items.length === 0) return "";
+  const available: string[] = [];
+  const soldOut: string[] = [];
+  for (const item of items) {
+    const name = item.name.trim();
+    if (!name) continue;
+    const sizes = item.sizes && item.sizes.length > 0 ? ` (${item.sizes.join(", ")})` : "";
+    const label = `${name}${sizes}`;
+    if (item.available) available.push(label);
+    else soldOut.push(label);
+  }
+  const parts: string[] = [];
+  if (available.length > 0) parts.push(`Available now: ${available.join("; ")}.`);
+  if (soldOut.length > 0) parts.push(`Sold out / unavailable (do NOT offer): ${soldOut.join("; ")}.`);
+  return parts.join(" ");
+}
+
+// Reads current menu items and availability from Supabase without prices.
+async function fetchMenuFromDb(req: Request): Promise<MenuEntry[]> {
+  const auth = req.headers.get("Authorization");
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!auth || !url || !anon) return [];
+  try {
+    const res = await fetch(
+      `${url}/rest/v1/products?select=name,category,available,product_sizes(label)&order=name`,
+      {
+        headers: { Authorization: auth, apikey: anon },
+        signal: AbortSignal.timeout(2_000),
+      },
+    );
+    if (!res.ok) return [];
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter((r) => typeof r?.name === "string")
+      .map((r) => ({
+        name: r.name,
+        category: typeof r.category === "string" ? r.category : "",
+        available: r.available !== false,
+        sizes: Array.isArray(r.product_sizes)
+          ? r.product_sizes
+            .map((s: { label?: unknown }) => (typeof s?.label === "string" ? s.label : ""))
+            .filter(Boolean)
+          : [],
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function parseFallbackMenu(raw: unknown): MenuEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((r) => typeof r?.name === "string")
+    .slice(0, 50)
+    .map((r) => ({
+      name: String(r.name).slice(0, 80),
+      category: typeof r.category === "string" ? r.category.slice(0, 40) : "",
+      available: r.available !== false,
+    }));
 }
 
 // Calls a database function with the caller's own token and answers true only if it returns true.
@@ -25,7 +107,7 @@ async function dbSaysTrue(req: Request, fn: string): Promise<boolean> {
     method: "POST",
     headers: { Authorization: auth, apikey: anon, "Content-Type": "application/json" },
     body: "{}",
-    signal: AbortSignal.timeout(5_000),
+    signal: AbortSignal.timeout(3_000),
   });
   const ok = res.ok && (await res.json()) === true;
   console.log(fn, res.status, ok);
@@ -66,18 +148,28 @@ export async function handler(req: Request): Promise<Response> {
 
   let question = "Hi, do you have chocolate cake today?";
   const body = await req.json().catch(() => ({}));
-  if (typeof body.question === "string" && body.question.trim()) question = body.question.slice(0, 1000);
+  if (typeof body.question === "string" && body.question.trim()) {
+    question = stripFinancialNumbers(body.question.slice(0, 1000));
+  }
 
-  // A slow AI must not block staff: after 20 s the app shows the template replies instead.
+  const dbMenu = await fetchMenuFromDb(req);
+  const menu = dbMenu.length > 0 ? dbMenu : parseFallbackMenu(body.menu);
+  const menuContext = formatMenuContext(menu);
+  const instruction = [
+    "You draft short, polite replies for staff at Mawar Cake House, a halal cake shop. Staff check every reply before sending. Never invent prices or stock.",
+    menuContext,
+  ].filter(Boolean).join(" ");
+
+  // Keep total time within NFR-01 (10 s) so slow responses fall back to templates.
   let res: Response;
   try {
     res = await fetch(GEMINI_URL, {
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(7_500),
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         systemInstruction: {
-          parts: [{ text: "You draft short, polite replies for staff at Mawar Cake House, a halal cake shop. Staff check every reply before sending. Never invent prices or stock." }],
+          parts: [{ text: instruction }],
         },
         contents: [{ role: "user", parts: [{ text: question }] }],
       }),
