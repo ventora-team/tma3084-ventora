@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../features/loyalty/loyalty_page.dart';
+import '../features/vouchers/voucher_page.dart';
 import '../features/inventory/presentation/inventory_page.dart';
 import '../features/admin/presentation/admin_page.dart';
 import '../features/ai/data/ai_service.dart';
@@ -106,6 +108,7 @@ class _HomePageState extends State<HomePage> {
         ]
       : const [
           _Section.order,
+          _Section.points,
           _Section.voucher,
           _Section.menu,
           _Section.reply,
@@ -159,9 +162,9 @@ class _HomePageState extends State<HomePage> {
       onSectionChanged: (i) => setState(() => _adminSection = i),
       showTabs: !wide,
     ),
-    _Section.voucher ||
-    _Section.account ||
-    _Section.points => _ComingSoon(s.title),
+    _Section.voucher => const VoucherPage(isOwner: false),
+    _Section.points => const LoyaltyPage(),
+    _Section.account => _ComingSoon(s.title),
   };
 
   @override

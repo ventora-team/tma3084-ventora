@@ -313,3 +313,29 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **AI Output Summary:** Formatted HTML, JavaScript and CSS; simplified the public Supabase configuration; replaced draft setup notes with local-run and Netlify instructions; documented the poster-image provenance and limitations.
 - **Human Refinement & Debugging:** Pending author review. Prices, image permissions and deployment remain separate release checks.
 - **Verification & GitHub PR Link:** Prettier and Node checks passed. Local tests covered populated, empty and failed responses, search, category filtering, and bundled poster images. Read-only query to the team's public_menu: HTTP 200, 1 rows. [PR #55](https://github.com/ventora-team/tma3084-ventora/pull/55)
+
+---
+
+## AI-017
+
+- **Date:** 14 Dec 2026
+- **Owner:** Zulirfan
+- **Target Feature / Module:** Loyalty Points (FR-09): `lib/features/loyalty/`, `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`; Voucher Management (FR-10): `lib/features/vouchers/`, Supabase database functions and RLS policies.
+- **AI Tool & Model Used:** ChatGPT, OpenAI GPT-6
+- **Specification / Prompt Provided:** Implement FR-09 Loyalty Points and FR-10 Voucher Management based on the project requirements. Assist with Flutter and Supabase integration, database permissions, testing, and PR #57 review feedback.
+- **AI Output Summary:** Dart code for the Loyalty Points page, customer consent recording, and Owner Points Configuration page. Voucher management interface with Owner and Staff access restrictions. Supabase database functions and policies for voucher management and saving.
+- **Human Refinement & Debugging:**
+  - Added customer phone number search, loyalty point balance, and transaction history.
+  - Added customer consent recording.
+  - Created an Owner-only Points Configuration page to manage product loyalty points.
+  - Updated voucher permissions so Staff can view vouchers while only Owners can add, edit, pause, and resume vouchers.
+  - Created and tested the `save_voucher` database function to save voucher details and related products.
+  - Updated voucher widget tests to verify Staff access restrictions.
+  - Fixed code issues and verified the changes using Flutter analysis and widget tests.
+- **Verification & GitHub PR Link:**
+  - `flutter analyze`: No issues found.
+  - `flutter test test/features/vouchers/voucher_page_test.dart`: 9 tests passed.
+  - Owner voucher add/edit operations: tested successfully.
+  - Points Configuration: tested successfully with an Owner account.
+  - Loyalty point awarding and integration with the Orders workflow remain pending.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/57
