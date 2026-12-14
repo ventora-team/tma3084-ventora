@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -12,8 +11,7 @@ class PointsConfigurationPage extends StatefulWidget {
       _PointsConfigurationPageState();
 }
 
-class _PointsConfigurationPageState
-    extends State<PointsConfigurationPage> {
+class _PointsConfigurationPageState extends State<PointsConfigurationPage> {
   static const Color background = Color(0xFF1C100F);
   static const Color panel = Color(0xFF302521);
   static const Color pink = Color(0xFFD17C94);
@@ -82,25 +80,20 @@ class _PointsConfigurationPageState
     setState(() => _savingId = id);
 
     try {
-      await _supabase
-          .from('products')
-          .update({'points': points})
-          .eq('id', id);
+      await _supabase.from('products').update({'points': points}).eq('id', id);
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Product points updated.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Product points updated.')));
 
       await _loadProducts();
     } catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to update product points.'),
-        ),
+        const SnackBar(content: Text('Unable to update product points.')),
       );
     } finally {
       if (mounted) setState(() => _savingId = null);
@@ -143,78 +136,74 @@ class _PointsConfigurationPageState
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _products.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'No products found.',
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: _products.length,
-                        itemBuilder: (context, index) {
-                          final product = _products[index];
-                          final id = product['id'] as int;
+                ? const Center(
+                    child: Text(
+                      'No products found.',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: _products.length,
+                    itemBuilder: (context, index) {
+                      final product = _products[index];
+                      final id = product['id'] as int;
 
-                          return Card(
-                            color: panel,
-                            margin: const EdgeInsets.only(bottom: 12),
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      product['name']?.toString() ?? '',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
+                      return Card(
+                        color: panel,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  product['name']?.toString() ?? '',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
                                   ),
-                                  SizedBox(
-                                    width: 110,
-                                    child: TextField(
-                                      controller: _controllers[id],
-                                      enabled: isOwner && _savingId != id,
-                                      keyboardType:
-                                          TextInputType.number,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                      ),
-                                      decoration: const InputDecoration(
-                                        suffixText: 'pts',
-                                        filled: true,
-                                      ),
-                                    ),
-                                  ),
-                                  if (isOwner) ...[
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      onPressed: _savingId == id
-                                          ? null
-                                          : () => _savePoints(product),
-                                      icon: _savingId == id
-                                          ? const SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child:
-                                                  CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                              ),
-                                            )
-                                          : const Icon(
-                                              Icons.save_outlined,
-                                              color: pink,
-                                            ),
-                                    ),
-                                  ],
-                                ],
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                              SizedBox(
+                                width: 110,
+                                child: TextField(
+                                  controller: _controllers[id],
+                                  enabled: isOwner && _savingId != id,
+                                  keyboardType: TextInputType.number,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Colors.white),
+                                  decoration: const InputDecoration(
+                                    suffixText: 'pts',
+                                    filled: true,
+                                  ),
+                                ),
+                              ),
+                              if (isOwner) ...[
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  onPressed: _savingId == id
+                                      ? null
+                                      : () => _savePoints(product),
+                                  icon: _savingId == id
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.save_outlined,
+                                          color: pink,
+                                        ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),

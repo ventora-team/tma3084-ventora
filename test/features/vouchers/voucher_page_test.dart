@@ -155,21 +155,21 @@ void main() {
   });
 
   testWidgets('staff can view vouchers but cannot manage them', (tester) async {
-  await openPage(tester, isOwner: false);
+    await openPage(tester, isOwner: false);
 
-  expect(find.text('CODE: ACTIVE10'), findsOneWidget);
-  expect(find.text('+ Add Voucher'), findsNothing);
-  expect(find.text('Edit'), findsNothing);
-  expect(find.text('Resume'), findsNothing);
+    expect(find.text('CODE: ACTIVE10'), findsOneWidget);
+    expect(find.text('+ Add Voucher'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Resume'), findsNothing);
 
-  // Staff cannot pause active vouchers.
-  final pauseButtons = tester.widgetList<OutlinedButton>(
-    find.widgetWithText(OutlinedButton, 'Pause'),
-  );
+    // Staff cannot pause active vouchers.
+    final pauseButtons = tester.widgetList<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Pause'),
+    );
 
-  // Only the Pause filter should be visible, not the action button.
-  expect(pauseButtons.length, 1);
-});
+    // Only the Pause filter should be visible, not the action button.
+    expect(pauseButtons.length, 1);
+  });
 
   testWidgets('displays empty state when no vouchers exist', (tester) async {
     mockVouchers.clear();

@@ -31,43 +31,45 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
 
   List<Map<String, dynamic>> _history = [];
 
-    // SAVE OR UPDATE CUSTOMER CONSENT
-    Future<void> _saveConsent(bool consent) async {
-      final phone = _phoneController.text.trim();
+  // SAVE OR UPDATE CUSTOMER CONSENT
+  Future<void> _saveConsent(bool consent) async {
+    final phone = _phoneController.text.trim();
 
-      setState(() => _isSavingConsent = true);
+    setState(() => _isSavingConsent = true);
 
-      try {
-        await _supabase.from('loyalty_consents').upsert({
-          'customer_phone': phone,
-          'consent_given': consent,
-          'consent_recorded_at': DateTime.now().toUtc().toIso8601String(),
-          'recorded_by': _supabase.auth.currentUser!.id,
-        });
+    try {
+      await _supabase.from('loyalty_consents').upsert({
+        'customer_phone': phone,
+        'consent_given': consent,
+        'consent_recorded_at': DateTime.now().toUtc().toIso8601String(),
+        'recorded_by': _supabase.auth.currentUser!.id,
+      });
 
-        if (!mounted) return;
+      if (!mounted) return;
 
-        setState(() {
-          _consentGiven = consent;
-          _isSavingConsent = false;
-        });
+      setState(() {
+        _consentGiven = consent;
+        _isSavingConsent = false;
+      });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              consent ? 'Customer consent recorded.' : 'Customer declined consent.',
-            ),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            consent
+                ? 'Customer consent recorded.'
+                : 'Customer declined consent.',
           ),
-        );
-      } catch (error) {
-        if (!mounted) return;
-        setState(() => _isSavingConsent = false);
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSavingConsent = false);
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to save customer consent.')),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to save customer consent.')),
+      );
     }
+  }
 
   // SEARCH CUSTOMER FROM SUPABASE
   Future<void> _findCustomer() async {
@@ -348,48 +350,45 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
               color: pink,
             ),
           ),
-         const SizedBox(height: 20),
-const Text(
-  'Loyalty Consent',
-  style: TextStyle(
-    color: Colors.white,
-    fontWeight: FontWeight.bold,
-  ),
-),
-const SizedBox(height: 8),
-Text(
-  _consentGiven == null
-      ? 'Not recorded'
-      : _consentGiven!
-          ? 'Agreed'
-          : 'Declined',
-  style: TextStyle(
-    color: _consentGiven == null
-        ? Colors.white54
-        : _consentGiven!
-            ? const Color(0xFF28D45A)
-            : const Color(0xFFE85B65),
-  ),
-),
-const SizedBox(height: 12),
-Wrap(
-  spacing: 10,
-  children: [
-    OutlinedButton(
-      onPressed: _isSavingConsent ? null : () => _saveConsent(true),
-      child: const Text('Agree'),
-    ),
-    OutlinedButton(
-      onPressed: _isSavingConsent ? null : () => _saveConsent(false),
-      child: const Text('Decline'),
-    ),
-  ],
-),
-if (_isSavingConsent)
-  const Padding(
-    padding: EdgeInsets.only(top: 8),
-    child: LinearProgressIndicator(color: pink),
-  ),
+          const SizedBox(height: 20),
+          const Text(
+            'Loyalty Consent',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _consentGiven == null
+                ? 'Not recorded'
+                : _consentGiven!
+                ? 'Agreed'
+                : 'Declined',
+            style: TextStyle(
+              color: _consentGiven == null
+                  ? Colors.white54
+                  : _consentGiven!
+                  ? const Color(0xFF28D45A)
+                  : const Color(0xFFE85B65),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            children: [
+              OutlinedButton(
+                onPressed: _isSavingConsent ? null : () => _saveConsent(true),
+                child: const Text('Agree'),
+              ),
+              OutlinedButton(
+                onPressed: _isSavingConsent ? null : () => _saveConsent(false),
+                child: const Text('Decline'),
+              ),
+            ],
+          ),
+          if (_isSavingConsent)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: LinearProgressIndicator(color: pink),
+            ),
         ],
       ),
     );
