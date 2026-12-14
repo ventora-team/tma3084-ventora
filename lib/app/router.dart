@@ -108,6 +108,7 @@ class _HomePageState extends State<HomePage> {
         ]
       : const [
           _Section.order,
+          _Section.points,
           _Section.voucher,
           _Section.menu,
           _Section.reply,

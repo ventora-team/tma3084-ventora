@@ -138,6 +138,7 @@ class _VoucherPageState extends State<VoucherPage> {
 
   // ADD / EDIT VOUCHER
   Future<void> _openVoucherForm({Voucher? voucher}) async {
+    if (!widget.isOwner) return;
     final result = await Navigator.push<Voucher>(
       context,
       MaterialPageRoute(builder: (_) => VoucherFormPage(voucher: voucher)),
@@ -150,52 +151,25 @@ class _VoucherPageState extends State<VoucherPage> {
 
   // SAVE VOUCHER TO SUPABASE
   Future<void> _saveVoucher(Voucher voucher) async {
+    if (!widget.isOwner) return;
+
     try {
-      final voucherData = {
-        'code': voucher.code,
-        'discount_amount': double.parse(voucher.discount),
-        'points_cost': int.parse(voucher.points),
-        'start_date': _toDatabaseDate(voucher.startDate),
-        'end_date': _toDatabaseDate(voucher.endDate),
-        'expires_at': _toDatabaseExpiry(voucher.endDate),
-        'terms': voucher.terms.isEmpty ? null : voucher.terms,
-        'status': voucher.status,
-        'applies_to_all_products': voucher.appliesToAllProducts,
-      };
-
-      int voucherId;
-
-      if (voucher.id == null) {
-        final response = await _supabase
-            .from('vouchers')
-            .insert(voucherData)
-            .select('id')
-            .single();
-
-        voucherId = (response['id'] as num).toInt();
-      } else {
-        voucherId = voucher.id!;
-
-        await _supabase
-            .from('vouchers')
-            .update(voucherData)
-            .eq('id', voucherId);
-      }
-
-      // REMOVE OLD PRODUCT LINKS
-      await _supabase
-          .from('voucher_products')
-          .delete()
-          .eq('voucher_id', voucherId);
-
-      // ADD SELECTED PRODUCT LINKS
-      if (!voucher.appliesToAllProducts && voucher.productIds.isNotEmpty) {
-        final productRows = voucher.productIds.map((productId) {
-          return {'voucher_id': voucherId, 'product_id': productId};
-        }).toList();
-
-        await _supabase.from('voucher_products').insert(productRows);
-      }
+      await _supabase.rpc(
+        'save_voucher',
+        params: {
+          'p_voucher_id': voucher.id,
+          'p_code': voucher.code,
+          'p_discount_amount': double.parse(voucher.discount),
+          'p_points_cost': int.parse(voucher.points),
+          'p_start_date': _toDatabaseDate(voucher.startDate),
+          'p_end_date': _toDatabaseDate(voucher.endDate),
+          'p_expires_at': _toDatabaseExpiry(voucher.endDate),
+          'p_terms': voucher.terms.isEmpty ? null : voucher.terms,
+          'p_status': voucher.status,
+          'p_applies_to_all_products': voucher.appliesToAllProducts,
+          'p_product_ids': voucher.productIds,
+        },
+      );
 
       if (!mounted) return;
 
@@ -299,7 +273,7 @@ class _VoucherPageState extends State<VoucherPage> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          _buildAddButton(),
+                          if (widget.isOwner) _buildAddButton(),
                         ],
                       ),
                       const SizedBox(height: 16),
@@ -461,10 +435,11 @@ class _VoucherPageState extends State<VoucherPage> {
                 ),
               ],
               const SizedBox(width: 5),
-              _buildActionButton(
-                'Edit',
-                () => _openVoucherForm(voucher: voucher),
-              ),
+              if (widget.isOwner)
+                _buildActionButton(
+                  'Edit',
+                  () => _openVoucherForm(voucher: voucher),
+                ),
             ],
           ),
         ],

@@ -24,10 +24,50 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
   bool _isLoading = false;
 
   int _customerBalance = 0;
+  bool? _consentGiven;
+  bool _isSavingConsent = false;
 
   String? _errorMessage;
 
   List<Map<String, dynamic>> _history = [];
+
+    // SAVE OR UPDATE CUSTOMER CONSENT
+    Future<void> _saveConsent(bool consent) async {
+      final phone = _phoneController.text.trim();
+
+      setState(() => _isSavingConsent = true);
+
+      try {
+        await _supabase.from('loyalty_consents').upsert({
+          'customer_phone': phone,
+          'consent_given': consent,
+          'consent_recorded_at': DateTime.now().toUtc().toIso8601String(),
+          'recorded_by': _supabase.auth.currentUser!.id,
+        });
+
+        if (!mounted) return;
+
+        setState(() {
+          _consentGiven = consent;
+          _isSavingConsent = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              consent ? 'Customer consent recorded.' : 'Customer declined consent.',
+            ),
+          ),
+        );
+      } catch (error) {
+        if (!mounted) return;
+        setState(() => _isSavingConsent = false);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to save customer consent.')),
+        );
+      }
+    }
 
   // SEARCH CUSTOMER FROM SUPABASE
   Future<void> _findCustomer() async {
@@ -40,6 +80,15 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
       return;
     }
 
+    if (!RegExp(r'^01[0-9]{8,9}$').hasMatch(phone)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a valid Malaysian mobile number.'),
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _searched = true;
       _isLoading = true;
@@ -47,9 +96,8 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
       _customerBalance = 0;
       _history = [];
       _errorMessage = null;
+      _consentGiven = null;
     });
-
-    debugPrint('Current user: ${_supabase.auth.currentUser?.id}');
 
     try {
       // CHECK CUSTOMER ORDER
@@ -76,17 +124,25 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
           .eq('customer_phone', phone)
           .maybeSingle();
 
-      // GET POINTS HISTORY
+      // GET CUSTOMER POINTS HISTORY
       final historyResult = await _supabase
           .from('points_ledger')
           .select('id, order_id, points, expires_at, reason, created_at')
           .eq('customer_phone', phone)
           .order('created_at', ascending: false);
 
+      // GET CUSTOMER LOYALTY CONSENT
+      final consentResult = await _supabase
+          .from('loyalty_consents')
+          .select('consent_given')
+          .eq('customer_phone', phone)
+          .maybeSingle();
+
       if (!mounted) return;
 
       setState(() {
         _customerFound = true;
+        _consentGiven = consentResult?['consent_given'] as bool?;
         _customerBalance = (balanceResult?['balance'] as num?)?.toInt() ?? 0;
         _history = List<Map<String, dynamic>>.from(historyResult);
         _isLoading = false;
@@ -292,11 +348,48 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
               color: pink,
             ),
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'Current available points balance',
-            style: TextStyle(color: Colors.white54, fontSize: 12),
-          ),
+         const SizedBox(height: 20),
+const Text(
+  'Loyalty Consent',
+  style: TextStyle(
+    color: Colors.white,
+    fontWeight: FontWeight.bold,
+  ),
+),
+const SizedBox(height: 8),
+Text(
+  _consentGiven == null
+      ? 'Not recorded'
+      : _consentGiven!
+          ? 'Agreed'
+          : 'Declined',
+  style: TextStyle(
+    color: _consentGiven == null
+        ? Colors.white54
+        : _consentGiven!
+            ? const Color(0xFF28D45A)
+            : const Color(0xFFE85B65),
+  ),
+),
+const SizedBox(height: 12),
+Wrap(
+  spacing: 10,
+  children: [
+    OutlinedButton(
+      onPressed: _isSavingConsent ? null : () => _saveConsent(true),
+      child: const Text('Agree'),
+    ),
+    OutlinedButton(
+      onPressed: _isSavingConsent ? null : () => _saveConsent(false),
+      child: const Text('Decline'),
+    ),
+  ],
+),
+if (_isSavingConsent)
+  const Padding(
+    padding: EdgeInsets.only(top: 8),
+    child: LinearProgressIndicator(color: pink),
+  ),
         ],
       ),
     );

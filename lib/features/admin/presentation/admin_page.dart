@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../loyalty/points_configuration_page.dart';
 import '../../../app/session.dart';
 import '../../inventory/presentation/inventory_page.dart';
 import '../../vouchers/voucher_page.dart';
@@ -10,6 +11,7 @@ import 'staff_roles_page.dart';
 const adminSections = <(String, IconData)>[
   ('Staff & Roles', Icons.group_outlined),
   ('Inventory', Icons.inventory_2_outlined),
+  ('Points Configuration', Icons.stars_outlined),
   ('Voucher', Icons.local_offer_outlined),
   ('Activity Log', Icons.history),
 ];
@@ -90,8 +92,13 @@ class AdminPage extends StatelessWidget {
     if (label == 'Inventory') {
       return const InventoryPage();
     }
+
+    if (label == 'Points Configuration') {
+      return const PointsConfigurationPage();
+    }
+
     if (label == 'Voucher') {
-      return const VoucherPage(isOwner: true);
+      return VoucherPage(isOwner: currentRole.value == Role.owner);
     }
     if (label == 'Activity Log') {
       return const ActivityLogPage();
