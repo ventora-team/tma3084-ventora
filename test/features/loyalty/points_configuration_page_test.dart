@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -19,30 +18,30 @@ final mockProducts = [
 bool failProductRequest = false;
 
 void main() {
-    setUpAll(() async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      SharedPreferences.setMockInitialValues({});
-      await Supabase.initialize(
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
       url: 'http://localhost:54321',
       publishableKey: 'test-key',
       httpClient: MockClient((request) async {
         if (request.url.path.endsWith('/rest/v1/products')) {
           if (failProductRequest) {
-           return http.Response('Test error', 500, request: request);
+            return http.Response('Test error', 500, request: request);
           }
 
           if (request.method == 'PATCH') {
-             return http.Response('', 204, request: request);
-            }
+            return http.Response('', 204, request: request);
+          }
 
-                        return http.Response(
-                jsonEncode(mockProducts),
-                200,
-                request: request,
-                headers: {
-                  'content-type': 'application/json',
-                  'content-range': '0-1/2',
-                },
+          return http.Response(
+            jsonEncode(mockProducts),
+            200,
+            request: request,
+            headers: {
+              'content-type': 'application/json',
+              'content-range': '0-1/2',
+            },
           );
         }
 
@@ -57,15 +56,11 @@ void main() {
   });
 
   Future<void> openPage(WidgetTester tester) async {
-  await tester.pumpWidget(
-    const MaterialApp(
-      home: Scaffold(
-        body: PointsConfigurationPage(),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: PointsConfigurationPage())),
+    );
+    await tester.pumpAndSettle();
+  }
 
   testWidgets('displays loaded products and points', (tester) async {
     await openPage(tester);
@@ -119,7 +114,10 @@ void main() {
     await openPage(tester);
 
     expect(find.byIcon(Icons.save_outlined), findsNothing);
-    expect(tester.widget<TextField>(find.byType(TextField).first).enabled, false);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).enabled,
+      false,
+    );
   });
 
   testWidgets('displays empty state when no products exist', (tester) async {
