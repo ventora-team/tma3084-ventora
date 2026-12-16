@@ -4,6 +4,7 @@ import '../data/menu_repository.dart';
 import '../domain/category_repository.dart';
 import 'manage_categories_dialog.dart';
 import 'menu_item_form_screen.dart';
+import '../../../core/theme/theme.dart';
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
@@ -134,8 +135,11 @@ class _MenuCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final price = item.price == null
+        ? '-'
+        : 'RM ${item.price!.toStringAsFixed(2)}';
     final stock = item.stock?.toString() ?? '-';
-    final price = item.price?.toStringAsFixed(2) ?? '-';
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -145,60 +149,65 @@ class _MenuCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Placeholder: the design's photos are not in the project.
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.cake_outlined),
-                ),
+                const _Photo(),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(item.name, style: theme.textTheme.titleMedium),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.name,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _CategoryChip(label: item.category),
+                        ],
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         item.description.isEmpty
-                            ? 'Description'
+                            ? 'No description'
                             : item.description,
                         style: theme.textTheme.bodySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: _InfoBox(label: 'STOCK: $stock')),
+                Expanded(
+                  child: _Stat(label: 'Price', value: price, strong: true),
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: _InfoBox(label: 'PRICE: $price')),
+                Expanded(
+                  child: _Stat(label: 'Stock', value: stock),
+                ),
               ],
             ),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
+            const SizedBox(height: 12),
+            Row(
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Switch(value: item.available, onChanged: onToggle),
-                    Flexible(
-                      child: Text(
-                        item.available ? 'Available' : 'Not available',
-                      ),
-                    ),
-                  ],
+                _StatusPill(available: item.available),
+                Switch(value: item.available, onChanged: onToggle),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Edit',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: onEdit,
                 ),
-                OutlinedButton(onPressed: onEdit, child: const Text('Edit')),
               ],
             ),
           ],
@@ -208,20 +217,99 @@ class _MenuCard extends StatelessWidget {
   }
 }
 
-class _InfoBox extends StatelessWidget {
-  const _InfoBox({required this.label});
+class _Photo extends StatelessWidget {
+  const _Photo();
+
+  @override
+  Widget build(BuildContext context) {
+    // Placeholder until item photos are stored.
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        color: kField,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: const Icon(Icons.cake_outlined, color: kPink),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({required this.label});
+
   final String label;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1412),
-        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: kPink),
+        borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(label, style: const TextStyle(color: Colors.white)),
+      child: Text(label, style: const TextStyle(fontSize: 11, color: kCream)),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value, this.strong = false});
+
+  final String label;
+  final String value;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: kField,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: const TextStyle(fontSize: 10, color: Color(0xFFB8A9A3)),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 16,
+              color: kCream,
+              fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.available});
+
+  final bool available;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: available ? const Color(0xFF2E7D32) : const Color(0xFFC62828),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        available ? 'AVAILABLE' : 'SOLD OUT',
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+      ),
     );
   }
 }
