@@ -17,31 +17,45 @@ const supabaseKey = 'sb_publishable_vRkxG31woLGV4b4GakiGGw_zWkYL-Uk';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
+  if (Supabase.instance.client.auth.currentSession != null) {
+    try {
+      await loadRoleForSession();
+    } catch (_) {
+      currentRole.value = Role.staff; // safe default if the profile can't load
+    }
+  }
   runApp(MawarApp(complaints: ComplaintBox(store: SupabaseComplaintStore())));
 }
 
-Future<void> signInWithUsername(String username, String password) async {
-  final auth = Supabase.instance.client.auth;
-  final res = await auth.signInWithPassword(
-    email: '${username.trim().toLowerCase()}@mawarcake.example.com',
-    password: password,
-  );
-  final userId = res.user!.id;
-  final row = await Supabase.instance.client
+/// Reads the signed-in user's role from profiles. Returns false, after signing out, if the account is inactive.
+Future<bool> loadRoleForSession() async {
+  final client = Supabase.instance.client;
+  final user = client.auth.currentUser;
+  if (user == null) return false;
+
+  final row = await client
       .from('profiles')
       .select('role, active')
-      .eq('id', userId)
+      .eq('id', user.id)
       .single();
 
   if (row['active'] != true) {
-    await auth.signOut();
+    await client.auth.signOut();
+    return false;
+  }
+
+  currentRole.value = roleFromProfile(row['role']);
+  return true;
+}
+
+Future<void> signInWithUsername(String username, String password) async {
+  await Supabase.instance.client.auth.signInWithPassword(
+    email: '${username.trim().toLowerCase()}@mawarcake.example.com',
+    password: password,
+  );
+  if (!await loadRoleForSession()) {
     throw Exception('inactive account');
   }
-  currentRole.value = switch (row['role']) {
-    'owner' => Role.owner,
-    'admin' => Role.admin,
-    _ => Role.staff,
-  };
 }
 
 class MawarApp extends StatelessWidget {

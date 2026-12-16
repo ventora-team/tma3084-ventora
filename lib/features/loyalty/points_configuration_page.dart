@@ -63,7 +63,7 @@ class _PointsConfigurationPageState extends State<PointsConfigurationPage> {
 
   // SAVE PRODUCT POINTS
   Future<void> _savePoints(Map<String, dynamic> product) async {
-    if (currentRole.value != Role.owner) return;
+    if (!currentRole.value.isManager) return; // line 66
 
     final id = product['id'] as int;
     final points = int.tryParse(_controllers[id]!.text.trim());
@@ -110,7 +110,7 @@ class _PointsConfigurationPageState extends State<PointsConfigurationPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isOwner = currentRole.value == Role.owner;
+    final isOwner = currentRole.value.isManager; // line 113
 
     return Container(
       color: background,

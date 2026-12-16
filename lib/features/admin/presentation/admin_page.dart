@@ -98,7 +98,7 @@ class AdminPage extends StatelessWidget {
     }
 
     if (label == 'Voucher') {
-      return VoucherPage(isOwner: currentRole.value == Role.owner);
+      return VoucherPage(isOwner: currentRole.value.isManager);
     }
     if (label == 'Activity Log') {
       return const ActivityLogPage();
