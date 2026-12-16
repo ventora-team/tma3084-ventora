@@ -12,7 +12,7 @@ final ValueNotifier<Role> currentRole = ValueNotifier<Role>(Role.staff);
 
 /// Maps the role stored in the profiles table to the app's role.
 Role roleFromProfile(Object? value) => switch (value) {
-      'owner' => Role.owner,
-      'admin' => Role.admin,
-      _ => Role.staff,
-    };
+  'owner' => Role.owner,
+  'admin' => Role.admin,
+  _ => Role.staff,
+};
