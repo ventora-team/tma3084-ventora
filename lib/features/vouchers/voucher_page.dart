@@ -199,17 +199,56 @@ class _VoucherPageState extends State<VoucherPage> {
     }
   }
 
-  // OWNER ACTION: PAUSE OR RESUME
+  // CONFIRMATION DIALOG
+  Future<bool> _confirm(String title, String message) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+
+    return result ?? false;
+  }
+
+  // OWNER OR ADMIN ACTION: PAUSE OR RESUME
   Future<void> _togglePause(Voucher voucher) async {
     if (!widget.isOwner || voucher.id == null) return;
 
     final newStatus = voucher.status == 'Active' ? 'Pause' : 'Active';
 
+    final confirmed = await _confirm(
+      newStatus == 'Pause' ? 'Pause voucher?' : 'Resume voucher?',
+      newStatus == 'Pause'
+          ? 'Customers cannot redeem CODE ${voucher.code} while it is paused.'
+          : 'Customers can redeem CODE ${voucher.code} again.',
+    );
+    if (!confirmed || !mounted) return;
+
     try {
-      await _supabase
+      // Ask for the updated row back. An empty result means nothing was saved.
+      final rows = await _supabase
           .from('vouchers')
           .update({'status': newStatus})
-          .eq('id', voucher.id!);
+          .eq('id', voucher.id!)
+          .select('id, status');
+
+      if ((rows as List).isEmpty) {
+        throw StateError(
+          'The change was not saved. Check that your account can change vouchers.',
+        );
+      }
 
       if (!mounted) return;
 
