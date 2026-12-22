@@ -74,9 +74,11 @@ class HomePage extends StatefulWidget {
     required this.complaints,
     this.onSignOut,
     this.onAiApproved,
+    this.draftWithLanguage,
   });
 
   final DraftReply draft;
+  final DraftReplyWithLanguage? draftWithLanguage;
   final ComplaintBox complaints;
   final VoidCallback? onSignOut;
   final Future<void> Function()? onAiApproved;
@@ -147,6 +149,7 @@ class _HomePageState extends State<HomePage> {
     _Section.menu => const MenuScreen(),
     _Section.reply => ReplyPage(
       draft: widget.draft,
+      draftWithLanguage: widget.draftWithLanguage,
       complaints: widget.complaints,
       message: _message,
       released: _released,

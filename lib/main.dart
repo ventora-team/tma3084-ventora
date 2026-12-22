@@ -78,6 +78,7 @@ class MawarApp extends StatelessWidget {
               )
             : HomePage(
                 draft: draftWithSupabase,
+                draftWithLanguage: draftWithSupabase,
                 complaints: complaints,
                 onAiApproved: logAiApproval,
                 onSignOut: () async {

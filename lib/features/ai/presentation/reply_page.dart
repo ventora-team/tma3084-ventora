@@ -13,9 +13,11 @@ class ReplyPage extends StatefulWidget {
     required this.released,
     required this.onChecked,
     this.onApproved,
+    this.draftWithLanguage,
   });
 
   final DraftReply draft;
+  final DraftReplyWithLanguage? draftWithLanguage;
   final ComplaintBox complaints;
   final TextEditingController message;
   final bool released;
@@ -28,6 +30,7 @@ class ReplyPage extends StatefulWidget {
 
 class _ReplyPageState extends State<ReplyPage> {
   final _reply = TextEditingController();
+  ReplyLanguage _language = ReplyLanguage.english;
   bool _busy = false;
   bool _hasDraft = false;
   String? _aiError;
@@ -97,7 +100,10 @@ class _ReplyPageState extends State<ReplyPage> {
       _pendingComplaintByHand = null;
     });
     try {
-      _reply.text = await widget.draft(question);
+      final redacted = stripSensitiveData(question);
+      _reply.text = widget.draftWithLanguage != null
+          ? await widget.draftWithLanguage!(redacted, language: _language)
+          : await widget.draft(redacted);
       _hasDraft = true;
     } on AiUnavailable catch (e) {
       _aiError = e.message;
@@ -134,6 +140,23 @@ class _ReplyPageState extends State<ReplyPage> {
             hintText: 'Paste the WhatsApp or Instagram message here',
             border: OutlineInputBorder(),
           ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('Reply language:', style: theme.textTheme.bodyMedium),
+            for (final lang in ReplyLanguage.values)
+              ChoiceChip(
+                label: Text(lang.label),
+                selected: _language == lang,
+                onSelected: _busy
+                    ? null
+                    : (_) => setState(() => _language = lang),
+              ),
+          ],
         ),
         const SizedBox(height: 12),
         Builder(
