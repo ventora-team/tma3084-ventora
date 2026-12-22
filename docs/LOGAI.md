@@ -344,7 +344,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 ## AI-018
 
 - **Date:** 22 Dec 2026
-- **Owner:** <name to confirm: FR-05 owner in the SRS is Mohammad Zulirfan Bin Norul>
+- **Owner:** Adam Zackery bin Mohammad (Team Leader)
 - **Target Feature / Module:** Order money calculation (FR-05, BR-02): `lib/features/orders/domain/money.dart`, `test/money_test.dart`. Pure Dart, no UI or database change.
 - **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
 - **Specification / Prompt Provided:** Build the order totals layer from SRS FR-05 and BR-02 and the owner's decisions of 21 Dec 2026: integer sen, half-up rounding, SST at 6% on the net after voucher, deposit of 30% on the grand total, and the order of operations voucher, then SST, then deposit.
