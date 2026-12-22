@@ -37,7 +37,11 @@ class OrderTotals {
     int depositPercent = 30,
   }) {
     if (subtotalSen <= 0) {
-      throw ArgumentError.value(subtotalSen, 'subtotalSen', 'must be above zero');
+      throw ArgumentError.value(
+        subtotalSen,
+        'subtotalSen',
+        'must be above zero',
+      );
     }
     if (voucherDiscountSen < 0 || voucherDiscountSen > subtotalSen) {
       throw ArgumentError.value(
@@ -50,7 +54,11 @@ class OrderTotals {
       throw ArgumentError.value(sstPercent, 'sstPercent', 'must be 0 to 100');
     }
     if (depositPercent < 1 || depositPercent > 100) {
-      throw ArgumentError.value(depositPercent, 'depositPercent', 'must be 1 to 100');
+      throw ArgumentError.value(
+        depositPercent,
+        'depositPercent',
+        'must be 1 to 100',
+      );
     }
 
     final net = subtotalSen - voucherDiscountSen;

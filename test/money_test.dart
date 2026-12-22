@@ -28,7 +28,10 @@ void main() {
     });
 
     test('voucher comes off before SST (owner order of operations)', () {
-      final t = OrderTotals.calculate(subtotalSen: 10000, voucherDiscountSen: 1000);
+      final t = OrderTotals.calculate(
+        subtotalSen: 10000,
+        voucherDiscountSen: 1000,
+      );
       expect(t.netSen, 9000);
       expect(t.sstSen, 540);
       expect(t.grandTotalSen, 9540);
