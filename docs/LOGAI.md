@@ -339,3 +339,22 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Points Configuration: tested successfully with an Owner account.
   - Loyalty point awarding and integration with the Orders workflow remain pending.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/57
+---
+
+## AI-018
+
+- **Date:** 22 Dec 2026
+- **Owner:** Adam Zackery bin Mohammad (Team Leader)
+- **Target Feature / Module:** Order money calculation (FR-05, BR-02): `lib/features/orders/domain/money.dart`, `test/money_test.dart`. Pure Dart, no UI or database change.
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** Build the order totals layer from SRS FR-05 and BR-02 and the owner's decisions of 21 Dec 2026: integer sen, half-up rounding, SST at 6% on the net after voucher, deposit of 30% on the grand total, and the order of operations voucher, then SST, then deposit.
+- **AI Output Summary:** A `roundHalfUp` helper on integers, an `OrderTotals` class with input checks, a `formatRinggit` display helper, and 13 unit tests, including the SRS example (RM 10.05 gives a 302-sen deposit).
+- **Human Refinement & Debugging:**
+  - Ran `dart format` locally; CI's format check had failed on the first commit, so the formatting was fixed in a second commit (60014a4).
+  - Ran `flutter analyze` and `flutter test test/money_test.dart` on Windows: no issues, all tests passed.
+  - The reviewer must read every AI-written line before approving.
+- **Verification & GitHub PR Link:**
+  - `flutter analyze`: no issues found.
+  - `flutter test test/money_test.dart`: all tests passed.
+  - CI "Analyze, test, coverage": to be confirmed on PR #64.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/64 (reviewer: <teammate name>)
