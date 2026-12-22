@@ -339,3 +339,20 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Points Configuration: tested successfully with an Owner account.
   - Loyalty point awarding and integration with the Orders workflow remain pending.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/57
+---
+
+## AI-019
+
+- **Date:** 23 Dec 2026
+- **Owner:** Adam Zackery bin Mohammad (Team Leader)
+- **Target Feature / Module:** Orders and payments (FR-01, FR-05): `supabase/migrations/20261222220000_orders_payments_fr05.sql`
+- **AI Tool & Model Used:** Claude Code, Claude Haiku 5.5
+- **Specification / Prompt Provided:** Write the FR-01 and FR-05 database migration (order numbers, SST, 30% deposit, payment statuses, append-only order history), then test it on a local Supabase database and record the results.
+- **AI Output Summary:** Migration to replace the order creation functions, add order numbers, SST and payment statuses, and an append-only `order_history` table. Walk-in orders with no pickup time now default to the current time (fix pushed as `17e681b`).
+- **Human Refinement & Debugging:**
+  - Local `supabase db reset` run by the team member. Test staff user, product and size added by hand in Supabase Studio.
+  - Found and fixed: a pickup time was required for every order, including walk-ins, which the SRS does not require.
+  - Found: the `delete` test ran as the database owner and removed history rows. Re-tested as the app role, which was refused.
+  - Open for owner: whether a walk-in default pickup of today is acceptable (SRS FR-01, TO CONFIRM).
+  - Open: `total_sen` in the function result holds the pre-SST amount; not yet checked against the Dart code.
+- **Verification & GitHub PR Link:** Local checks passed: cash order (SST 60, grand total 1060, deposit 318, balance 742 sen), DuitNow payment `pending_verification`, walk-in with no name and no pickup time accepted, future pickup without a phone rejected, history rows written, app role cannot delete history. Reviewer: pending. PR: [#67](https://github.com/ventora-team/tma3084-ventora/pull/67) (draft)
