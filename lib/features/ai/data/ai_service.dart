@@ -8,15 +8,33 @@ import '../../menu/data/menu_repository.dart';
 class AiUnavailable implements Exception {
   const AiUnavailable(this.reason);
 
-  /// `daily_limit` when the shop's 100 drafts for today are used up, otherwise a short cause.
+  /// `daily_limit`, `timeout`, `unauthorized`, or a short cause.
   final String reason;
 
-  String get message => reason == 'daily_limit'
-      ? "Today's 100 AI drafts are used up. Use a template reply."
-      : 'AI is unavailable. Use a template reply.';
+  String get message => switch (reason) {
+    'daily_limit' => "Today's 100 AI drafts are used up. Use a template reply.",
+    'timeout' => 'AI took too long to reply. Use a template reply.',
+    'unauthorized' =>
+      'Staff login required to use AI. Sign in again or use a template reply.',
+    _ => 'AI is unavailable. Use a template reply.',
+  };
+}
+
+enum ReplyLanguage {
+  english('en', 'English'),
+  malay('ms', 'Malay');
+
+  const ReplyLanguage(this.code, this.label);
+
+  final String code;
+  final String label;
 }
 
 typedef DraftReply = Future<String> Function(String question);
+typedef DraftReplyWithLanguage = Future<String> Function(
+  String question, {
+  required ReplyLanguage language,
+});
 
 final _currencyPattern = RegExp(
   r'\b(?:RM|MYR)\s*\d+(?:[.,]\d+)?|\$\s*\d+(?:[.,]\d+)?',
@@ -26,14 +44,35 @@ final _financeTermPattern = RegExp(
   r'\b(deposit|payment|paid|balance|total|price|refund)\b([^.\n]{0,20}?)\d+(?:[.,]\d+)?%?',
   caseSensitive: false,
 );
+final _phonePattern = RegExp(
+  r'(?:\+?60[\s\-]?|0)(?:1\d[\s\-]?\d{3,4}[\s\-]?\d{4}|[3-9]\d?[\s\-]?\d{3,4}[\s\-]?\d{3,4})\b',
+);
+final _nameIntroPattern = RegExp(
+  r"\b([Mm]y name is|[Nn]ama saya|I am|I'm|i am|i'm|[Tt]his is)\s+([A-Z][a-z]+(?:\s+(?:bin|binti|a/l|a/p)\s+[A-Z][a-z]+|\s+[A-Z][a-z]+){0,2})",
+);
 
 /// Removes financial numbers (currency, deposits, balances) before sending to AI (AI-02).
 String stripFinancialNumbers(String text) => text
     .replaceAll(_currencyPattern, '[amount]')
     .replaceAllMapped(_financeTermPattern, (m) => '${m[1]}${m[2]}[amount]');
 
+/// Removes Malaysian phone numbers before sending to AI (A3, NFR-AI-04).
+String stripPhoneNumbers(String text) =>
+    text.replaceAll(_phonePattern, '[phone]');
+
+/// Removes self-introduced customer names before sending to AI (A3, NFR-AI-04).
+String stripNames(String text) =>
+    text.replaceAllMapped(_nameIntroPattern, (m) => '${m[1]} [name]');
+
+/// Removes names, phone numbers, and financial numbers before sending to AI.
+String stripSensitiveData(String text) =>
+    stripFinancialNumbers(stripPhoneNumbers(stripNames(text)));
+
 /// Asks the ai-reply-draft Edge Function for a draft. The Gemini key stays in Supabase.
-Future<String> draftWithSupabase(String question) async {
+Future<String> draftWithSupabase(
+  String question, {
+  ReplyLanguage language = ReplyLanguage.english,
+}) async {
   try {
     final menuItems = await MenuRepository().fetchItems();
     final menu = [
@@ -47,7 +86,11 @@ Future<String> draftWithSupabase(String question) async {
     final res = await Supabase.instance.client.functions
         .invoke(
           'ai-reply-draft',
-          body: {'question': stripFinancialNumbers(question), 'menu': menu},
+          body: {
+            'question': stripSensitiveData(question),
+            'language': language.code,
+            'menu': menu,
+          },
         )
         .timeout(const Duration(seconds: 10));
     final data = res.data;
@@ -56,10 +99,17 @@ Future<String> draftWithSupabase(String question) async {
     throw const AiUnavailable('empty');
   } on AiUnavailable {
     rethrow;
+  } on TimeoutException {
+    throw const AiUnavailable('timeout');
   } on FunctionException catch (e) {
     final details = e.details;
-    final limit = details is Map && details['reason'] == 'daily_limit';
-    throw AiUnavailable(limit ? 'daily_limit' : 'status ${e.status}');
+    final reason = details is Map ? details['reason'] : null;
+    if (reason == 'daily_limit') throw const AiUnavailable('daily_limit');
+    if (reason == 'timeout') throw const AiUnavailable('timeout');
+    if (reason == 'unauthorized' || e.status == 401) {
+      throw const AiUnavailable('unauthorized');
+    }
+    throw AiUnavailable('status ${e.status}');
   } catch (_) {
     throw const AiUnavailable('network');
   }

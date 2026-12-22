@@ -358,3 +358,25 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `flutter test test/money_test.dart`: all tests passed.
   - CI "Analyze, test, coverage": to be confirmed on PR #64.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/64 (reviewer: <teammate name>)
+
+---
+
+## AI-019
+
+- **Date:** 22 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** FR-AI-01 updates from SRS v0.2 and SDS v0.3 (`lib/features/ai/data/ai_service.dart`, `lib/features/ai/presentation/reply_page.dart`, `lib/app/router.dart`, `lib/main.dart`, `supabase/functions/ai-reply-draft/`)
+- **AI Tool & Model Used:** Antigravity (Gemini)
+- **Specification / Prompt Provided:** Update FR-AI-01 to match `MCH_SRS_v0.2_draft.docx` and `MCH_SDS_v0.3_draft.docx` (22 Dec 2026): redact names and Malaysian phone numbers alongside financial numbers on both client and server, add English/Malay reply language selection, and return distinct error reasons (`daily_limit`, `timeout`, `unauthorized`, `unavailable`).
+- **AI Output Summary:** Added `ReplyLanguage` (`english`/`malay`), `DraftReplyWithLanguage` (keeping `DraftReply` backward compatible), `stripPhoneNumbers`, `stripNames`, and `stripSensitiveData` in Dart and Deno; added English/Malay `ChoiceChip` selector on `ReplyPage` wrapped for 200% text scaling; wired optional `draftWithLanguage` through `HomePage` and `MawarApp`; updated `ai-reply-draft` prompt instruction and explicit `reason` error responses; added unit tests in `ai_service_test.dart` and `index_test.ts`.
+- **Human Refinement & Debugging:**
+  - First test run caught a regex miss for Sarawak 2-digit area-code landlines (`082-123456`); widened the landline pattern in both Dart and Deno and re-verified.
+  - Caught case sensitivity on self-introduced name phrases (`My name is`, `Nama saya`) so capitalized intros match while lowercase sentence words like `I am looking for` are preserved.
+  - Kept `ai-reply-draft` undeployed pending team agreement (PR #65 baseline).
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed`: 5 files checked, 0 changed.
+  - `flutter analyze`: no issues found.
+  - `flutter test test/features/ai/ai_service_test.dart`: 10/10 passed.
+  - `flutter test test/widget_test.dart test/features/accessibility_test.dart`: 20 passed, 1 skipped.
+  - `deno test --allow-env supabase/functions/ai-reply-draft`: 16/16 passed.
+  - Reviewer: Zulirfan (`TheCruelz`).
