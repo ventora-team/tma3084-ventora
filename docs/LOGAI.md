@@ -380,3 +380,24 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `flutter test test/widget_test.dart test/features/accessibility_test.dart`: 20 passed, 1 skipped.
   - `deno test --allow-env supabase/functions/ai-reply-draft`: 16/16 passed.
   - Reviewer: Zulirfan (`TheCruelz`).
+
+---
+
+## AI-020
+
+- **Date:** 22 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** FR-20 Reply templates and categories (`supabase/migrations/20261222230000_reply_templates.sql`, `lib/features/templates/`, `lib/features/ai/presentation/reply_page.dart`, `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`, `lib/main.dart`, `test/features/templates/reply_templates_test.dart`)
+- **AI Tool & Model Used:** Antigravity (Gemini)
+- **Specification / Prompt Provided:** Implement FR-20 (Issue #69) from `MCH_SRS_v0.2_draft.docx` Table 3.18: Owner and Admin can create, edit, and delete reply templates and categories while Staff can only read and use them; new templates default to `Unassigned`; deleting a category warns the user and moves its templates to `Unassigned`; seed the 3 existing fallback templates; wire `ReplyPage` to load from Supabase with fallback to the built-in templates when offline or on error.
+- **AI Output Summary:** SQL migration with `template_categories`, `reply_templates` (`category_id` nullable with `ON DELETE SET NULL`), RLS (`is_staff()` read, `is_owner()` write), and idempotent seed of the 3 fallback templates; `TemplateStore`, `MemoryTemplateStore`, `TemplateBox`, and `SupabaseTemplateStore`; `ReplyTemplatesPage` (`UI-17`); `AdminPage` `Reply Templates` section; `ReplyPage` fallback and `Browse reply templates` button; `HomePage` auto-load wiring; 6 unit and widget tests.
+- **Human Refinement & Debugging:**
+  - Chose nullable `category_id` with `ON DELETE SET NULL` to keep `Unassigned` reassignment atomic and prevent deleting the fallback bucket.
+  - Kept the migration unpushed to live Supabase until after review and team agreement.
+  - Updated the category-delete widget test to locate the `InputChip` delete button (`Icons.close` / `Delete` tooltip) instead of `Icons.cancel`.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed`: clean on all changed and added files.
+  - `flutter analyze --no-pub`: no issues found.
+  - `flutter test --no-pub test/features/templates/reply_templates_test.dart`: 6/6 passed.
+  - `flutter test --no-pub test/widget_test.dart test/features/accessibility_test.dart`: passed (1 skipped as before).
+  - Issue: #69. Reviewer: Zulirfan (`TheCruelz`).

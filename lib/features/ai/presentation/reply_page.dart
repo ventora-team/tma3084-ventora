@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../complaints/domain/complaint_box.dart';
+import '../../templates/domain/reply_template.dart';
+import '../../templates/presentation/reply_templates_page.dart';
 import '../data/ai_service.dart';
 
 class ReplyPage extends StatefulWidget {
@@ -14,6 +16,7 @@ class ReplyPage extends StatefulWidget {
     required this.onChecked,
     this.onApproved,
     this.draftWithLanguage,
+    this.templates,
   });
 
   final DraftReply draft;
@@ -23,6 +26,7 @@ class ReplyPage extends StatefulWidget {
   final bool released;
   final VoidCallback onChecked;
   final Future<void> Function()? onApproved;
+  final TemplateBox? templates;
 
   @override
   State<ReplyPage> createState() => _ReplyPageState();
@@ -117,6 +121,25 @@ class _ReplyPageState extends State<ReplyPage> {
     _reply.text = text;
     _hasDraft = true;
   });
+
+  void _openTemplates() {
+    final box = widget.templates ?? TemplateBox();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('Reply templates')),
+          body: ReplyTemplatesPage(
+            templates: box,
+            canEdit: false,
+            onUse: (text) {
+              _useTemplate(text);
+              Navigator.of(context).pop();
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _approve() async {
     await Clipboard.setData(ClipboardData(text: _reply.text));
@@ -218,7 +241,8 @@ class _ReplyPageState extends State<ReplyPage> {
           const SizedBox(height: 16),
           Text(_aiError!, style: TextStyle(color: theme.colorScheme.error)),
           const SizedBox(height: 8),
-          for (final t in templateReplies)
+          for (final t
+              in (widget.templates?.bodiesOrFallback ?? templateReplies))
             Card(
               child: ListTile(
                 title: Text(t),
@@ -227,6 +251,14 @@ class _ReplyPageState extends State<ReplyPage> {
               ),
             ),
         ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _openTemplates,
+            icon: const Icon(Icons.quickreply_outlined),
+            label: const Text('Browse reply templates'),
+          ),
+        ),
         if (_hasDraft) ...[
           const SizedBox(height: 16),
           Text(

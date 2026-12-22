@@ -6,6 +6,8 @@ import 'features/auth/presentation/login_screen.dart';
 import 'features/ai/data/ai_service.dart';
 import 'features/complaints/data/supabase_complaint_store.dart';
 import 'features/complaints/domain/complaint_box.dart';
+import 'features/templates/data/supabase_template_store.dart';
+import 'features/templates/domain/reply_template.dart';
 import 'app/router.dart';
 import 'core/theme/theme.dart';
 
@@ -24,7 +26,12 @@ Future<void> main() async {
       currentRole.value = Role.staff; // safe default if the profile can't load
     }
   }
-  runApp(MawarApp(complaints: ComplaintBox(store: SupabaseComplaintStore())));
+  runApp(
+    MawarApp(
+      complaints: ComplaintBox(store: SupabaseComplaintStore()),
+      templates: TemplateBox(SupabaseTemplateStore()),
+    ),
+  );
 }
 
 /// Reads the signed-in user's role from profiles. Returns false, after signing out, if the account is inactive.
@@ -59,9 +66,10 @@ Future<void> signInWithUsername(String username, String password) async {
 }
 
 class MawarApp extends StatelessWidget {
-  const MawarApp({super.key, required this.complaints});
+  const MawarApp({super.key, required this.complaints, this.templates});
 
   final ComplaintBox complaints;
+  final TemplateBox? templates;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +88,7 @@ class MawarApp extends StatelessWidget {
                 draft: draftWithSupabase,
                 draftWithLanguage: draftWithSupabase,
                 complaints: complaints,
+                templates: templates,
                 onAiApproved: logAiApproval,
                 onSignOut: () async {
                   complaints.clearLocal();
