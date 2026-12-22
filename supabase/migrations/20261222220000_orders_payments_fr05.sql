@@ -211,6 +211,11 @@ BEGIN
     v_phone := pg_catalog.btrim(COALESCE(p_customer_phone, ''));
     v_today := (pg_catalog.now() AT TIME ZONE 'Asia/Kuching')::date;
 
+    -- Walk-in orders with no collection time default to now (SRS FR-01; TO CONFIRM by owner)
+    IF p_pickup_at IS NULL AND p_channel = 'walk_in' THEN
+        p_pickup_at := pg_catalog.now();
+    END IF;
+
     IF p_pickup_at IS NULL THEN
         RAISE EXCEPTION 'Pickup date and time are required.';
     END IF;
