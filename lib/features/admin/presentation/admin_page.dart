@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../loyalty/points_configuration_page.dart';
 import '../../../app/session.dart';
 import '../../inventory/presentation/inventory_page.dart';
+import '../../templates/domain/reply_template.dart';
+import '../../templates/presentation/reply_templates_page.dart';
 import '../../vouchers/voucher_page.dart';
 import 'activity_log_page.dart';
 import 'staff_roles_page.dart';
@@ -13,6 +15,7 @@ const adminSections = <(String, IconData)>[
   ('Inventory', Icons.inventory_2_outlined),
   ('Points Configuration', Icons.stars_outlined),
   ('Voucher', Icons.local_offer_outlined),
+  ('Reply Templates', Icons.quickreply_outlined),
   ('Activity Log', Icons.history),
 ];
 
@@ -23,11 +26,13 @@ class AdminPage extends StatelessWidget {
     required this.section,
     required this.onSectionChanged,
     required this.showTabs,
+    this.templates,
   });
 
   final int section;
   final ValueChanged<int> onSectionChanged;
   final bool showTabs;
+  final TemplateBox? templates;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +104,12 @@ class AdminPage extends StatelessWidget {
 
     if (label == 'Voucher') {
       return VoucherPage(isOwner: currentRole.value.isManager);
+    }
+    if (label == 'Reply Templates') {
+      return ReplyTemplatesPage(
+        templates: templates ?? TemplateBox(),
+        canEdit: currentRole.value.isManager,
+      );
     }
     if (label == 'Activity Log') {
       return const ActivityLogPage();

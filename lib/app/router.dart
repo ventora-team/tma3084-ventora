@@ -6,6 +6,7 @@ import '../features/inventory/presentation/inventory_page.dart';
 import '../features/admin/presentation/admin_page.dart';
 import '../features/ai/data/ai_service.dart';
 import '../features/complaints/domain/complaint_box.dart';
+import '../features/templates/domain/reply_template.dart';
 import 'session.dart';
 import '../features/menu/presentation/menu_screen.dart';
 import '../features/orders/presentation/order_list_screen.dart';
@@ -74,12 +75,16 @@ class HomePage extends StatefulWidget {
     required this.complaints,
     this.onSignOut,
     this.onAiApproved,
+    this.draftWithLanguage,
+    this.templates,
   });
 
   final DraftReply draft;
+  final DraftReplyWithLanguage? draftWithLanguage;
   final ComplaintBox complaints;
   final VoidCallback? onSignOut;
   final Future<void> Function()? onAiApproved;
+  final TemplateBox? templates;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -94,6 +99,15 @@ class _HomePageState extends State<HomePage> {
 
   /// Set when a message comes back from Complaints, so it is not flagged again.
   bool _released = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final box = widget.templates;
+    if (box != null && !box.loaded && !box.loading) {
+      box.load();
+    }
+  }
 
   bool get _ownerSide =>
       currentRole.value == Role.owner || currentRole.value == Role.admin;
@@ -147,11 +161,13 @@ class _HomePageState extends State<HomePage> {
     _Section.menu => const MenuScreen(),
     _Section.reply => ReplyPage(
       draft: widget.draft,
+      draftWithLanguage: widget.draftWithLanguage,
       complaints: widget.complaints,
       message: _message,
       released: _released,
       onChecked: () => _released = false,
       onApproved: widget.onAiApproved,
+      templates: widget.templates,
     ),
     _Section.complaints => ComplaintsPage(
       complaints: widget.complaints,
@@ -161,6 +177,7 @@ class _HomePageState extends State<HomePage> {
       section: _adminSection,
       onSectionChanged: (i) => setState(() => _adminSection = i),
       showTabs: !wide,
+      templates: widget.templates,
     ),
     _Section.voucher => const VoucherPage(isOwner: false),
     _Section.points => const LoyaltyPage(),
