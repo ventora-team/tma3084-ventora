@@ -341,6 +341,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/57
 ---
 
+<<<<<<< HEAD
 ## AI-019
 
 - **Date:** 23 Dec 2026
@@ -356,3 +357,65 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Open for owner: whether a walk-in default pickup of today is acceptable (SRS FR-01, TO CONFIRM).
   - Open: `total_sen` in the function result holds the pre-SST amount; not yet checked against the Dart code.
 - **Verification & GitHub PR Link:** Local checks passed: cash order (SST 60, grand total 1060, deposit 318, balance 742 sen), DuitNow payment `pending_verification`, walk-in with no name and no pickup time accepted, future pickup without a phone rejected, history rows written, app role cannot delete history. Reviewer: pending. PR: [#67](https://github.com/ventora-team/tma3084-ventora/pull/67) (draft)
+=======
+## AI-018
+
+- **Date:** 22 Dec 2026
+- **Owner:** Adam Zackery bin Mohammad (Team Leader)
+- **Target Feature / Module:** Order money calculation (FR-05, BR-02): `lib/features/orders/domain/money.dart`, `test/money_test.dart`. Pure Dart, no UI or database change.
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** Build the order totals layer from SRS FR-05 and BR-02 and the owner's decisions of 21 Dec 2026: integer sen, half-up rounding, SST at 6% on the net after voucher, deposit of 30% on the grand total, and the order of operations voucher, then SST, then deposit.
+- **AI Output Summary:** A `roundHalfUp` helper on integers, an `OrderTotals` class with input checks, a `formatRinggit` display helper, and 13 unit tests, including the SRS example (RM 10.05 gives a 302-sen deposit).
+- **Human Refinement & Debugging:**
+  - Ran `dart format` locally; CI's format check had failed on the first commit, so the formatting was fixed in a second commit (60014a4).
+  - Ran `flutter analyze` and `flutter test test/money_test.dart` on Windows: no issues, all tests passed.
+  - The reviewer must read every AI-written line before approving.
+- **Verification & GitHub PR Link:**
+  - `flutter analyze`: no issues found.
+  - `flutter test test/money_test.dart`: all tests passed.
+  - CI "Analyze, test, coverage": to be confirmed on PR #64.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/64 (reviewer: <teammate name>)
+
+---
+
+## AI-019
+
+- **Date:** 22 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** FR-AI-01 updates from SRS v0.2 and SDS v0.3 (`lib/features/ai/data/ai_service.dart`, `lib/features/ai/presentation/reply_page.dart`, `lib/app/router.dart`, `lib/main.dart`, `supabase/functions/ai-reply-draft/`)
+- **AI Tool & Model Used:** Antigravity (Gemini)
+- **Specification / Prompt Provided:** Update FR-AI-01 to match `MCH_SRS_v0.2_draft.docx` and `MCH_SDS_v0.3_draft.docx` (22 Dec 2026): redact names and Malaysian phone numbers alongside financial numbers on both client and server, add English/Malay reply language selection, and return distinct error reasons (`daily_limit`, `timeout`, `unauthorized`, `unavailable`).
+- **AI Output Summary:** Added `ReplyLanguage` (`english`/`malay`), `DraftReplyWithLanguage` (keeping `DraftReply` backward compatible), `stripPhoneNumbers`, `stripNames`, and `stripSensitiveData` in Dart and Deno; added English/Malay `ChoiceChip` selector on `ReplyPage` wrapped for 200% text scaling; wired optional `draftWithLanguage` through `HomePage` and `MawarApp`; updated `ai-reply-draft` prompt instruction and explicit `reason` error responses; added unit tests in `ai_service_test.dart` and `index_test.ts`.
+- **Human Refinement & Debugging:**
+  - First test run caught a regex miss for Sarawak 2-digit area-code landlines (`082-123456`); widened the landline pattern in both Dart and Deno and re-verified.
+  - Caught case sensitivity on self-introduced name phrases (`My name is`, `Nama saya`) so capitalized intros match while lowercase sentence words like `I am looking for` are preserved.
+  - Kept `ai-reply-draft` undeployed pending team agreement (PR #65 baseline).
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed`: 5 files checked, 0 changed.
+  - `flutter analyze`: no issues found.
+  - `flutter test test/features/ai/ai_service_test.dart`: 10/10 passed.
+  - `flutter test test/widget_test.dart test/features/accessibility_test.dart`: 20 passed, 1 skipped.
+  - `deno test --allow-env supabase/functions/ai-reply-draft`: 16/16 passed.
+  - Reviewer: Zulirfan (`TheCruelz`).
+
+---
+
+## AI-020
+
+- **Date:** 22 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** FR-20 Reply templates and categories (`supabase/migrations/20261222230000_reply_templates.sql`, `lib/features/templates/`, `lib/features/ai/presentation/reply_page.dart`, `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`, `lib/main.dart`, `test/features/templates/reply_templates_test.dart`)
+- **AI Tool & Model Used:** Antigravity (Gemini)
+- **Specification / Prompt Provided:** Implement FR-20 (Issue #69) from `MCH_SRS_v0.2_draft.docx` Table 3.18: Owner and Admin can create, edit, and delete reply templates and categories while Staff can only read and use them; new templates default to `Unassigned`; deleting a category warns the user and moves its templates to `Unassigned`; seed the 3 existing fallback templates; wire `ReplyPage` to load from Supabase with fallback to the built-in templates when offline or on error.
+- **AI Output Summary:** SQL migration with `template_categories`, `reply_templates` (`category_id` nullable with `ON DELETE SET NULL`), RLS (`is_staff()` read, `is_owner()` write), and idempotent seed of the 3 fallback templates; `TemplateStore`, `MemoryTemplateStore`, `TemplateBox`, and `SupabaseTemplateStore`; `ReplyTemplatesPage` (`UI-17`); `AdminPage` `Reply Templates` section; `ReplyPage` fallback and `Browse reply templates` button; `HomePage` auto-load wiring; 6 unit and widget tests.
+- **Human Refinement & Debugging:**
+  - Chose nullable `category_id` with `ON DELETE SET NULL` to keep `Unassigned` reassignment atomic and prevent deleting the fallback bucket.
+  - Kept the migration unpushed to live Supabase until after review and team agreement.
+  - Updated the category-delete widget test to locate the `InputChip` delete button (`Icons.close` / `Delete` tooltip) instead of `Icons.cancel`.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed`: clean on all changed and added files.
+  - `flutter analyze --no-pub`: no issues found.
+  - `flutter test --no-pub test/features/templates/reply_templates_test.dart`: 6/6 passed.
+  - `flutter test --no-pub test/widget_test.dart test/features/accessibility_test.dart`: passed (1 skipped as before).
+  - Issue: #69. Reviewer: Zulirfan (`TheCruelz`).
+>>>>>>> origin/develop

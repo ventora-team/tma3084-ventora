@@ -1,5 +1,13 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { extractText, formatMenuContext, handler, stripFinancialNumbers } from "./index.ts";
+import {
+  extractText,
+  formatMenuContext,
+  handler,
+  stripFinancialNumbers,
+  stripNames,
+  stripPhoneNumbers,
+  stripSensitiveData,
+} from "./index.ts";
 
 Deno.env.set("SUPABASE_URL", "http://db");
 Deno.env.set("SUPABASE_ANON_KEY", "anon");
@@ -46,6 +54,25 @@ Deno.test("stripFinancialNumbers redacts amounts and keeps cake details", () => 
   assertEquals(
     stripFinancialNumbers("Do you have 2 boxes of cupcakes?"),
     "Do you have 2 boxes of cupcakes?",
+  );
+});
+
+Deno.test("stripPhoneNumbers, stripNames, and stripSensitiveData redact PII", () => {
+  assertEquals(
+    stripPhoneNumbers("Call +60 12-345 6789 or 011-2233 4455"),
+    "Call [phone] or [phone]",
+  );
+  assertEquals(
+    stripNames("My name is Siti Aisyah. Nama saya Ahmad."),
+    "My name is [name]. Nama saya [name].",
+  );
+  assertEquals(
+    stripNames("I am looking for chocolate cake."),
+    "I am looking for chocolate cake.",
+  );
+  assertEquals(
+    stripSensitiveData("My name is Ali, phone 012-3456789, paid RM 50."),
+    "My name is [name], phone [phone], paid [amount].",
   );
 });
 
@@ -126,7 +153,21 @@ Deno.test("Gemini hang or network error becomes the template fallback", async ()
   try {
     const res = await handler(staffReq());
     assertEquals(res.status, 502);
+    assertEquals((await res.json()).reason, "timeout");
   } finally { globalThis.fetch = real; }
+});
+
+Deno.test("language=ms instructs Gemini to reply in Bahasa Melayu", async () => {
+  Deno.env.set("GEMINI_API_KEY", "test");
+  const restore = fakeFetch(
+    new Response("true"),
+    new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Ya, ada!" }] } }] })),
+  );
+  try {
+    const res = await handler(staffReq('{"question":"Ada kek coklat?","language":"ms"}'));
+    assertEquals((await res.json()).draft, "Ya, ada!");
+    assertStringIncludes(geminiBodies[0], "Reply in polite Bahasa Melayu.");
+  } finally { restore(); }
 });
 
 Deno.test("only POST is allowed", async () => {
@@ -167,5 +208,6 @@ Deno.test("browser pre-check is allowed and answers carry the CORS header", asyn
   assertEquals(pre.headers.get("Access-Control-Allow-Origin"), "*");
   const res = await handler(new Request("http://x", { method: "POST", body: "{}" }));
   assertEquals(res.status, 401);
+  assertEquals((await res.json()).reason, "unauthorized");
   assertEquals(res.headers.get("Access-Control-Allow-Origin"), "*");
 });

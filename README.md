@@ -19,7 +19,7 @@ An app for Mawar Cake House staff and owner (Android and web). It records cake o
 ## Tech
 
 - Flutter (Android and web)
-- Supabase: Postgres database, Auth for owner/admin/staff username login, and Edge Functions (`gemini-test`, `admin-create-staff`, `admin-set-active`)
+- Supabase: Postgres database, Auth for owner/admin/staff username login, and Edge Functions (`ai-reply-draft`, `admin-create-staff`, `admin-set-active`)
 - Google Gemini API (`gemini-3.5-flash-lite`), called only from the Supabase Edge Function, never from the app
 
 ## Run it
@@ -38,7 +38,7 @@ Sign in with a staff, admin, or owner username from Supabase (see [Backend: Supa
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test --coverage
-deno test --allow-env supabase/functions/gemini-test
+deno test --allow-env supabase/functions/ai-reply-draft
 deno test --allow-env supabase/functions/admin-create-staff
 deno test --allow-env supabase/functions/admin-set-active
 ```

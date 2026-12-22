@@ -16,7 +16,7 @@ Live project: `mawar-cake-house` (free plan, Singapore), https://pdnhqcjlyszohox
 | `supabase/migrations/20261129000000_admin_role.sql` | `admin` role sharing owner-level RLS via `is_owner()`, single-owner index, and role change guard |
 | `supabase/migrations/20261129000100_activity_log.sql` | Append-only `activity_log` table (owner-readable) and `log_event()` RPC |
 | `supabase/migrations/20261201000000_complaints.sql` | `complaints` table (staff `INSERT`-only RLS; owner/admin `SELECT`/`UPDATE`/`DELETE`) |
-| `supabase/functions/gemini-test/` | AI reply draft Edge Function (`is_staff`, `use_ai_quota`, menu context, financial number redaction, 7.5 s timeout, key in Supabase secrets; v11 `ACTIVE`) |
+| `supabase/functions/ai-reply-draft/` | AI reply draft Edge Function, renamed from `gemini-test` (`is_staff`, `use_ai_quota`, menu context, financial number redaction, 7.5 s timeout, key in Supabase secrets; v11 `ACTIVE`) |
 | `supabase/functions/admin-create-staff/`, `admin-set-active/`, `admin-delete-staff/` | Owner/admin staff account creation, activation/deactivation, and removal with activity logging |
 
 Money is stored in sen (`6000` = RM 60.00) so totals never round wrong.
@@ -84,14 +84,14 @@ The Supabase security advisor still shows two warnings: signed-in users can call
 Setup (the owner of the Supabase project does this, the key never goes in the repo or the app):
 ```
 supabase secrets set GEMINI_API_KEY=<your key>
-supabase functions deploy gemini-test
+supabase functions deploy ai-reply-draft
 ```
 
 Deployed on 14 Nov (works without the key, it just answers "GEMINI_API_KEY is not set"). Supabase's own login check also lets the public key through, so the function checks that the caller is an **active staff** account first and answers 401 "Staff login required" otherwise. Checked live: no token and the public key both get 401.
 
 Call it as a signed-in staff member:
 ```
-POST https://<project-ref>.supabase.co/functions/v1/gemini-test
+POST https://<project-ref>.supabase.co/functions/v1/ai-reply-draft
 Authorization: Bearer <user's access token>
 {"question": "Do you have pandan cake on Saturday?"}
 ```
@@ -105,7 +105,7 @@ It uses the fixed model `gemini-3.5-flash-lite` (about 1.5 s per reply). Do not 
 
 ## How this was tested
 
-- `deno test --allow-env` in `supabase/functions/gemini-test` (14 tests; Gemini, staff check, quota check, and menu query are faked).
+- `deno test --allow-env` in `supabase/functions/ai-reply-draft` (14 tests; Gemini, staff check, quota check, and menu query are faked).
 - Daily cap (18 Nov): all migrations run in PGlite with Supabase's default table rights, checking: requests 1 to 100 pass and 101 is refused, the count stops at 100, a new day starts again, inactive accounts are refused without using the count, the public key cannot call it, and signed-in users can neither read nor reset the counter.
 - The migrations were run in an in-memory Postgres (PGlite) with a stand-in for Supabase's `auth` schema, checking: the trigger makes profiles, duplicate usernames fail, not-logged-in users see only `public_menu`, staff add orders but cannot delete them or change points, expired points do not count, staff cannot make themselves owner.
 - On the live project: the security advisor (only the two intended warnings left) and the public menu calls above. Tested live on 14 Nov and 20 Nov: username login and real Gemini drafts through `gemini-test`.
