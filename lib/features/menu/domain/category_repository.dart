@@ -61,7 +61,7 @@ class CategoryRepository {
     if (!_categories.contains(name)) {
       throw CategoryException('"$name" is not in the list.');
     }
-    menu.moveItemsToCategory(name, kUnassignedCategory);
+    await menu.moveItemsToCategory(name, kUnassignedCategory);
     _categories.remove(name);
   }
 
