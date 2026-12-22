@@ -32,7 +32,7 @@ String stripFinancialNumbers(String text) => text
     .replaceAll(_currencyPattern, '[amount]')
     .replaceAllMapped(_financeTermPattern, (m) => '${m[1]}${m[2]}[amount]');
 
-/// Asks the gemini-test Edge Function for a draft. The Gemini key stays in Supabase.
+/// Asks the ai-reply-draft Edge Function for a draft. The Gemini key stays in Supabase.
 Future<String> draftWithSupabase(String question) async {
   try {
     final menuItems = await MenuRepository().fetchItems();
@@ -46,7 +46,7 @@ Future<String> draftWithSupabase(String question) async {
     ];
     final res = await Supabase.instance.client.functions
         .invoke(
-          'gemini-test',
+          'ai-reply-draft',
           body: {'question': stripFinancialNumbers(question), 'menu': menu},
         )
         .timeout(const Duration(seconds: 10));
