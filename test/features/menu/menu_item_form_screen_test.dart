@@ -5,6 +5,10 @@ import 'package:mawar_cake_house/features/menu/presentation/menu_item_form_scree
 
 void main() {
   Future<void> pumpForm(WidgetTester t, {MenuItem? item}) async {
+    // Tall enough that the Save button is on screen without scrolling.
+    t.view.physicalSize = const Size(800, 1400);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(home: MenuItemFormScreen(item: item)));
     await t.pumpAndSettle();
   }
