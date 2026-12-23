@@ -420,6 +420,23 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Open: `total_sen` in the function result holds the pre-SST amount; not yet checked against the Dart code.
 - **Verification & GitHub PR Link:** Local checks passed: cash order (SST 60, grand total 1060, deposit 318, balance 742 sen), DuitNow payment `pending_verification`, walk-in with no name and no pickup time accepted, future pickup without a phone rejected, history rows written, app role cannot delete history. Reviewer: pending. PR: [#67](https://github.com/ventora-team/tma3084-ventora/pull/67) (draft)
 
+## AI-022
+
+- **Date:** 23 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** FR-17 Enquiries and communication history (`supabase/migrations/20261223120000_enquiries_fr17.sql`, `lib/features/enquiries/`, `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`, `lib/main.dart`, `test/features/enquiries/enquiry_test.dart`)
+- **AI Tool & Model Used:** Antigravity (Gemini)
+- **Specification / Prompt Provided:** Implement FR-17 (Issue #68) from SRS v0.2 Table 3.17: `ENQ-YYYY-MM-XXXX` reference format, `open`/`resolved` statuses, nullable `order_id` FK to `public.orders(id)`, Owner/Admin assign and reopen (Staff refused), auto-reassign open enquiries when staff deactivate, communication history with filters (staff, date, channel: AI/template/WhatsApp) and customer phone numbers, Owner-only soft-delete to 30-day Trash, and 12-month/3-month retention policy note.
+- **AI Output Summary:** SQL migration with atomic `next_enquiry_reference()`, `is_strict_owner()`, `enquiries` and `communication_log` tables, RLS policies, `guard_enquiry_update` trigger (blocks staff reopen/assign), `profiles_reassign_enquiries` deactivation trigger, and `purge_expired_communication_trash()`; `EnquiryStore`, `MemoryEnquiryStore`, `EnquiryBox`, and `SupabaseEnquiryStore`; `EnquiriesPage` (`UI-14`) wired under `AdminPage` (`Enquiries`) and `MawarApp`; 6 unit and widget tests.
+- **Human Refinement & Debugging:**
+  - Switched `test/features/enquiries/enquiry_test.dart` import from `package:flutter/material.dart` to `package:material_ui/material_ui.dart` to match the repo's Material package and fix `No Material widget found` in tests.
+  - Kept the migration unpushed to live Supabase until after review and team agreement.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed`: clean on all changed and added files.
+  - `flutter analyze --no-pub`: no issues found.
+  - `flutter test --no-pub test/features/enquiries/enquiry_test.dart`: 6/6 passed.
+  - Issue: #68. Branch: `feature/FR-17-enquiries` (local, uncommitted).
+
 ---
 
 ## AI-023
