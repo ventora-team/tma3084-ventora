@@ -28,6 +28,7 @@ class _InventoryPageState extends State<InventoryPage> {
   late final _repo = InventoryRepository(MenuRepository());
   _Filter _filter = _Filter.all;
   List<MenuItem> _items = const [];
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -41,10 +42,10 @@ class _InventoryPageState extends State<InventoryPage> {
       if (!mounted) return;
       setState(() => _items = items);
     } catch (_) {
+      // Inline message, not a SnackBar: a SnackBar here would queue ahead of
+      // other messages on the same screen.
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Could not load products.')),
-      );
+      setState(() => _loadFailed = true);
     }
   }
 
@@ -79,7 +80,12 @@ class _InventoryPageState extends State<InventoryPage> {
           ],
         ),
         const SizedBox(height: 16),
-        if (visible.isEmpty)
+        if (_loadFailed)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('Could not load products.')),
+          )
+        else if (visible.isEmpty)
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: Text('No products match this filter.')),
