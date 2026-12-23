@@ -36,9 +36,16 @@ class _InventoryPageState extends State<InventoryPage> {
   }
 
   Future<void> _load() async {
-    final items = await _repo.fetchProducts();
-    if (!mounted) return;
-    setState(() => _items = items);
+    try {
+      final items = await _repo.fetchProducts();
+      if (!mounted) return;
+      setState(() => _items = items);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('Could not load products.')),
+      );
+    }
   }
 
   void _refresh() => setState(() {});
