@@ -27,7 +27,12 @@ void main() {
   testWidgets('editing an item fills in its name and price', (t) async {
     await pumpForm(
       t,
-      item: MenuItem(id: '3', name: 'Chiffon', category: 'Cake', priceSen: 1250),
+      item: MenuItem(
+        id: '3',
+        name: 'Chiffon',
+        category: 'Cake',
+        priceSen: 1250,
+      ),
     );
     expect(find.text('Edit menu item'), findsOneWidget);
     expect(
