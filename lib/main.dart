@@ -19,6 +19,10 @@ const supabaseUrl = 'https://pdnhqcjlyszohoxnxzeg.supabase.co';
 // Publishable key: safe to ship in the app, the database access rules do the protecting.
 const supabaseKey = 'sb_publishable_vRkxG31woLGV4b4GakiGGw_zWkYL-Uk';
 
+/// False while a sign-in is loading the profile (role and must_change_password).
+/// The app waits on this so the home page never shows before the password check (SRS FR-11).
+final ValueNotifier<bool> sessionProfileReady = ValueNotifier<bool>(false);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
@@ -29,6 +33,7 @@ Future<void> main() async {
       currentRole.value = Role.staff; // safe default if the profile can't load
     }
   }
+  sessionProfileReady.value = true;
   runApp(
     MawarApp(
       complaints: ComplaintBox(store: SupabaseComplaintStore()),
@@ -61,12 +66,17 @@ Future<bool> loadRoleForSession() async {
 }
 
 Future<void> signInWithUsername(String username, String password) async {
-  await Supabase.instance.client.auth.signInWithPassword(
-    email: '${username.trim().toLowerCase()}@mawarcake.example.com',
-    password: password,
-  );
-  if (!await loadRoleForSession()) {
-    throw Exception('inactive account');
+  sessionProfileReady.value = false;
+  try {
+    await Supabase.instance.client.auth.signInWithPassword(
+      email: '${username.trim().toLowerCase()}@mawarcake.example.com',
+      password: password,
+    );
+    if (!await loadRoleForSession()) {
+      throw Exception('inactive account');
+    }
+  } finally {
+    sessionProfileReady.value = true;
   }
 }
 
@@ -90,7 +100,6 @@ class MawarApp extends StatelessWidget {
       theme: mawarTheme(),
       home: StreamBuilder<AuthState>(
         stream: auth.onAuthStateChange,
-
         builder: (context, _) {
           if (auth.currentSession == null) {
             return LoginScreen(
@@ -99,33 +108,44 @@ class MawarApp extends StatelessWidget {
             );
           }
           return ValueListenableBuilder<bool>(
-            valueListenable: mustChangePassword,
-            builder: (context, mustChange, _) => mustChange
-                ? ChangePasswordScreen(
-                    onDone: () => mustChangePassword.value = false,
-                    onSignOut: () async {
-                      mustChangePassword.value = false;
-                      currentRole.value = Role.staff;
-                      await auth.signOut();
-                    },
-                  )
-                : HomePage(
-                    draft: draftWithSupabase,
-                    draftWithLanguage: draftWithSupabase,
-                    complaints: complaints,
-                    templates: templates,
-                    enquiries: enquiries,
-                    onAiApproved: logAiApproval,
-                    onSignOut: () async {
-                      complaints.clearLocal();
-                      currentRole.value = Role.staff;
-                      mustChangePassword.value = false;
-                      await auth.signOut();
-                    },
+            valueListenable: sessionProfileReady,
+            builder: (context, ready, _) => ready
+                ? _signedInHome(auth)
+                : const Scaffold(
+                    body: Center(child: CircularProgressIndicator()),
                   ),
           );
         },
       ),
+    );
+  }
+
+  Widget _signedInHome(GoTrueClient auth) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: mustChangePassword,
+      builder: (context, mustChange, _) => mustChange
+          ? ChangePasswordScreen(
+              onDone: () => mustChangePassword.value = false,
+              onSignOut: () async {
+                mustChangePassword.value = false;
+                currentRole.value = Role.staff;
+                await auth.signOut();
+              },
+            )
+          : HomePage(
+              draft: draftWithSupabase,
+              draftWithLanguage: draftWithSupabase,
+              complaints: complaints,
+              templates: templates,
+              enquiries: enquiries,
+              onAiApproved: logAiApproval,
+              onSignOut: () async {
+                complaints.clearLocal();
+                currentRole.value = Role.staff;
+                mustChangePassword.value = false;
+                await auth.signOut();
+              },
+            ),
     );
   }
 }
