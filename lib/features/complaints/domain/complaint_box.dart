@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-enum ComplaintStatus { newComplaint, handled }
+enum ComplaintStatus { newComplaint, handled, released }
 
 class Complaint {
   Complaint(
@@ -36,7 +36,7 @@ abstract interface class ComplaintStore {
   Future<List<Complaint>> fetchAll();
   Future<Complaint?> add(String message, {required bool byHand});
   Future<DateTime> markHandled(Complaint complaint);
-  Future<void> remove(Complaint complaint);
+  Future<void> release(Complaint complaint);
 }
 
 class MemoryComplaintStore implements ComplaintStore {
@@ -62,16 +62,17 @@ class MemoryComplaintStore implements ComplaintStore {
   }
 
   @override
-  Future<void> remove(Complaint complaint) async {
-    _items.remove(complaint);
+  Future<void> release(Complaint complaint) async {
+    complaint.status = ComplaintStatus.released;
   }
 }
 
 class ComplaintBox extends ChangeNotifier {
-  ComplaintBox({ComplaintStore? store})
+  ComplaintBox({ComplaintStore? store, this.onReleaseLogged})
     : _store = store ?? MemoryComplaintStore();
 
   final ComplaintStore _store;
+  final Future<void> Function(Complaint complaint)? onReleaseLogged;
   final List<Complaint> items = [];
   bool loading = false;
   String? loadError;
@@ -110,10 +111,14 @@ class ComplaintBox extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Takes a wrongly flagged message out of the list so it can get a normal reply.
+  /// Marks a wrongly flagged message as released (keeps row) and logs the event.
   Future<String> release(Complaint c) async {
-    await _store.remove(c);
-    items.remove(c);
+    await _store.release(c);
+    c.status = ComplaintStatus.released;
+    final log = onReleaseLogged;
+    if (log != null) {
+      await log(c);
+    }
     notifyListeners();
     return c.message;
   }

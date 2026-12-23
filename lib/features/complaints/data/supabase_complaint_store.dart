@@ -55,14 +55,25 @@ class SupabaseComplaintStore implements ComplaintStore {
   }
 
   @override
-  Future<void> remove(Complaint complaint) async {
+  Future<void> release(Complaint complaint) async {
     final id = complaint.id;
     if (id == null) return;
     await _supabase
         .from('complaints')
-        .delete()
+        .update({'status': 'released'})
         .eq('id', id)
         .timeout(const Duration(seconds: 15));
+    try {
+      await _supabase
+          .rpc(
+            'log_event',
+            params: {
+              'p_type': 'complaint_release',
+              'p_summary': 'Released complaint #$id to reply flow',
+            },
+          )
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {}
   }
 
   static Complaint _fromRow(Map<String, dynamic> row) {
@@ -84,9 +95,11 @@ class SupabaseComplaintStore implements ComplaintStore {
       byHand: row['flagged_by'] == 'staff',
       flaggedByName: flaggerName,
       at: DateTime.parse(row['flagged_at'] as String).toLocal(),
-      status: row['status'] == 'handled'
-          ? ComplaintStatus.handled
-          : ComplaintStatus.newComplaint,
+      status: switch (row['status']) {
+        'handled' => ComplaintStatus.handled,
+        'released' => ComplaintStatus.released,
+        _ => ComplaintStatus.newComplaint,
+      },
       handledAt: handledRaw != null
           ? DateTime.parse(handledRaw).toLocal()
           : null,

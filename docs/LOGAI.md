@@ -420,3 +420,22 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Open: `total_sen` in the function result holds the pre-SST amount; not yet checked against the Dart code.
 - **Verification & GitHub PR Link:** Local checks passed: cash order (SST 60, grand total 1060, deposit 318, balance 742 sen), DuitNow payment `pending_verification`, walk-in with no name and no pickup time accepted, future pickup without a phone rejected, history rows written, app role cannot delete history. Reviewer: pending. PR: [#67](https://github.com/ventora-team/tma3084-ventora/pull/67) (draft)
 
+---
+
+## AI-023
+
+- **Date:** 23 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** FR-AI-02 Complaints v0.2 update (`supabase/migrations/20261223130000_complaints_released_fr_ai_02.sql`, `lib/features/complaints/`, `test/features/complaints/complaint_box_test.dart`)
+- **AI Tool & Model Used:** Antigravity (Gemini)
+- **Specification / Prompt Provided:** Update FR-AI-02 per SRS v0.2 / SDS Table 3.1/4.1 and AZ-Stacker confirmation: stop deleting complaints on release (add `released` status and keep row), add nullable `order_id` FK to `public.orders(id)`, allow staff to read their own flagged complaints, log `complaint_release` via `log_event` RPC on release, and add `Released` filter chip and badge in `ComplaintsPage`.
+- **AI Output Summary:** Migration updating `complaints_status_check` to `('new', 'handled', 'released')`, adding nullable `order_id`, and adding `"staff reads own flagged complaints"` RLS policy; `ComplaintStatus.released` and `ComplaintStore.release()` replacing `remove()`; `onReleaseLogged` callback on `ComplaintBox`; `SupabaseComplaintStore.release()` calling `UPDATE` + `log_event` (`p_type: 'complaint_release'`); `ComplaintsPage` `Released` filter chip and badge (hides Release button when already released); updated unit tests.
+- **Human Refinement & Debugging:**
+  - Verified `log_event` RPC parameter names (`p_type`, `p_summary`) against `logAiApproval()` in `lib/features/ai/data/ai_service.dart`.
+  - Kept the migration unpushed to live Supabase until after review.
+- **Verification & GitHub PR Link:**
+  - `dart format`: clean (`4` files checked).
+  - `flutter analyze --no-pub`: no issues found.
+  - `flutter test --no-pub test/features/complaints/complaint_box_test.dart test/widget_test.dart test/features/accessibility_test.dart`: 21 passed, 1 skipped.
+  - Branch: `feature/FR-AI-02-srs-v02` (local, uncommitted).
+
