@@ -68,21 +68,31 @@ String stripNames(String text) =>
 String stripSensitiveData(String text) =>
     stripFinancialNumbers(stripPhoneNumbers(stripNames(text)));
 
-/// Asks the ai-reply-draft Edge Function for a draft. The Gemini key stays in Supabase.
-Future<String> draftWithSupabase(
-  String question, {
-  ReplyLanguage language = ReplyLanguage.english,
-}) async {
+/// Menu sent as context for the draft. Optional: if it can't load, the draft
+/// is still requested without it.
+Future<List<Map<String, Object>>> _menuForDraft() async {
   try {
-    final menuItems = await MenuRepository().fetchItems();
-    final menu = [
-      for (final item in menuItems)
+    final items = await MenuRepository().fetchItems();
+    return [
+      for (final item in items)
         {
           'name': item.name,
           'category': item.category,
           'available': item.available,
         },
     ];
+  } catch (_) {
+    return const [];
+  }
+}
+
+/// Asks the ai-reply-draft Edge Function for a draft. The Gemini key stays in Supabase.
+Future<String> draftWithSupabase(
+  String question, {
+  ReplyLanguage language = ReplyLanguage.english,
+}) async {
+  try {
+    final menu = await _menuForDraft();
     final res = await Supabase.instance.client.functions
         .invoke(
           'ai-reply-draft',
