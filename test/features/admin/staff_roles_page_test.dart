@@ -56,12 +56,15 @@ void main() {
     await tester.pumpWidget(_app(isOwner: true));
     await tester.pumpAndSettle();
     // Two role dropdowns (one per staff row) plus the reset-password dropdown.
+    // Two role dropdowns (one per staff row) plus the reset-password dropdown.
     expect(find.byType(DropdownButton<String>), findsNWidgets(3));
+    expect(find.text('RESET PASSWORD'), findsOneWidget);
 
     await tester.pumpWidget(_app(isOwner: false));
     await tester.pumpAndSettle();
-    // Only the reset-password dropdown remains.
-    expect(find.byType(DropdownButton<String>), findsOneWidget);
+    // Admins see no role or reset dropdowns; only the owner resets passwords.
+    expect(find.byType(DropdownButton<String>), findsNothing);
+    expect(find.text('RESET PASSWORD'), findsNothing);
   });
 
   testWidgets('deactivate calls admin-set-active with active false', (
