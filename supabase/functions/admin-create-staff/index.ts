@@ -51,8 +51,12 @@ export async function handler(req: Request): Promise<Response> {
   }
   const newId = created.data.user.id;
 
-  // The trigger makes new profiles inactive. The owner's new account starts active.
-  const activate = await admin.from("profiles").update({ active: true }).eq("id", newId);
+  // The trigger makes new profiles inactive. The new account starts active and must
+  // change its temporary password at first login (FR-11).
+  const activate = await admin
+    .from("profiles")
+    .update({ active: true, must_change_password: true })
+    .eq("id", newId);
   const log = activate.error
     ? activate
     : await admin.from("activity_log").insert({
