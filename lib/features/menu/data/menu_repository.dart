@@ -1,4 +1,4 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'supabase_menu_store.dart';
 
 const kMenuCategories = ['Limited', 'Cake', 'Cookie', 'Special'];
 
@@ -57,101 +57,61 @@ int? parsePriceSen(String raw) {
 /// Formats sen as ringgit with two decimals, for the price field.
 String formatPriceSen(int sen) => (sen / 100).toStringAsFixed(2);
 
-/// Reads and writes menu items in Supabase (`products` and `product_sizes`).
+/// Database operations for menu items. Implemented by SupabaseMenuStore;
+/// tests use an in-memory fake.
+abstract class MenuStore {
+  Future<List<MenuItem>> fetchAll();
+  Future<String> insertProduct(Map<String, dynamic> data);
+  Future<void> updateProduct(String id, Map<String, dynamic> data);
+  Future<void> updateCategory(String from, String to);
+  Future<void> insertStandardSize(String productId, int priceSen);
+  Future<void> updateSizePrice(int sizeId, int priceSen);
+  Future<void> deleteSize(int sizeId);
+}
+
+/// Menu logic: saving items, availability, category moves and the shared cache.
 class MenuRepository {
-  MenuRepository([SupabaseClient? client]) : _client = client;
+  MenuRepository([MenuStore? store]) : _store = store ?? SupabaseMenuStore();
 
-  final SupabaseClient? _client;
-
-  SupabaseClient get _supabase => _client ?? Supabase.instance.client;
-
-  static const _timeout = Duration(seconds: 15);
+  final MenuStore _store;
 
   // Shared by every screen. Refreshed by fetchItems().
   static List<MenuItem> _items = [];
 
   Future<List<MenuItem>> fetchItems() async {
-    final rows = await _supabase
-        .from('products')
-        .select(
-          'id, name, description, category, available, unit, remove_by, '
-          'product_sizes(id, label, price_sen)',
-        )
-        .order('id')
-        .timeout(_timeout);
-
     final stockById = {for (final i in _items) i.id: i.stock};
-    _items = [
-      for (final row in rows)
-        _fromRow(row)..stock = stockById[row['id'].toString()],
-    ];
+    final fetched = await _store.fetchAll();
+    for (final i in fetched) {
+      i.stock = stockById[i.id];
+    }
+    _items = fetched;
     return List.unmodifiable(_items);
   }
 
   /// Creates or updates an item and its Standard price.
   /// A blank price removes the Standard price row.
   Future<void> save(MenuItem item) async {
-    final data = <String, dynamic>{
-      'name': item.name,
-      'description': item.description,
-      'category': item.category,
-      'available': item.available,
-      'unit': item.unit,
-      'remove_by': item.removeBy == null ? null : _dateOnly(item.removeBy!),
-    };
-
+    final data = productData(item);
     var productId = item.id;
     if (productId.isEmpty) {
-      final row = await _supabase
-          .from('products')
-          .insert(data)
-          .select('id')
-          .single()
-          .timeout(_timeout);
-      productId = row['id'].toString();
+      productId = await _store.insertProduct(data);
     } else {
-      await _supabase
-          .from('products')
-          .update(data)
-          .eq('id', productId)
-          .timeout(_timeout);
+      await _store.updateProduct(productId, data);
     }
 
     final price = item.priceSen;
+    final sizeId = item.sizeId;
     if (price == null) {
-      if (item.sizeId != null) {
-        await _supabase
-            .from('product_sizes')
-            .delete()
-            .eq('id', item.sizeId!)
-            .timeout(_timeout);
-      }
-    } else if (item.sizeId == null) {
-      await _supabase
-          .from('product_sizes')
-          .insert({
-            'product_id': productId,
-            'label': kStandardSizeLabel,
-            'price_sen': price,
-            'sort_order': 0,
-          })
-          .timeout(_timeout);
+      if (sizeId != null) await _store.deleteSize(sizeId);
+    } else if (sizeId == null) {
+      await _store.insertStandardSize(productId, price);
     } else {
-      await _supabase
-          .from('product_sizes')
-          .update({'price_sen': price})
-          .eq('id', item.sizeId!)
-          .timeout(_timeout);
+      await _store.updateSizePrice(sizeId, price);
     }
   }
 
-  Future<void> setAvailable(MenuItem item, bool available) async {
-    await _supabase
-        .from('products')
-        .update({'available': available})
-        .eq('id', item.id)
-        .timeout(_timeout);
-  }
+  Future<void> setAvailable(MenuItem item, bool available) =>
+      _store.updateProduct(item.id, {'available': available});
 
   /// Number of menu items in this category (from the last fetch).
   int countInCategory(String category) =>
@@ -159,11 +119,7 @@ class MenuRepository {
 
   /// Moves every item in [from] to [to]. Used when a category is removed.
   Future<void> moveItemsToCategory(String from, String to) async {
-    await _supabase
-        .from('products')
-        .update({'category': to})
-        .eq('category', from)
-        .timeout(_timeout);
+    await _store.updateCategory(from, to);
     for (final i in _items) {
       if (i.category == from) i.category = to;
     }
@@ -172,30 +128,18 @@ class MenuRepository {
   /// True if any product uses this unit (from the last fetch).
   bool isUnitInUse(String unit) => _items.any((i) => i.unit == unit);
 
-  static MenuItem _fromRow(Map<String, dynamic> row) {
-    final sizes = (row['product_sizes'] as List?) ?? const [];
-    Map<String, dynamic>? standard;
-    for (final s in sizes) {
-      if (s is Map && s['label'] == kStandardSizeLabel) {
-        standard = Map<String, dynamic>.from(s);
-        break;
-      }
-    }
-    final removeRaw = row['remove_by'] as String?;
-    return MenuItem(
-      id: row['id'].toString(),
-      sizeId: (standard?['id'] as num?)?.toInt(),
-      name: row['name'] as String,
-      category: row['category'] as String,
-      description: row['description'] as String? ?? '',
-      priceSen: (standard?['price_sen'] as num?)?.toInt(),
-      removeBy: removeRaw == null ? null : DateTime.parse(removeRaw),
-      unit: row['unit'] as String? ?? 'pcs',
-      available: row['available'] as bool? ?? true,
-    );
-  }
+  /// Columns written to `products` for an item.
+  static Map<String, dynamic> productData(MenuItem item) => {
+    'name': item.name,
+    'description': item.description,
+    'category': item.category,
+    'available': item.available,
+    'unit': item.unit,
+    'remove_by': item.removeBy == null ? null : dateOnly(item.removeBy!),
+  };
 
-  static String _dateOnly(DateTime d) =>
+  /// yyyy-mm-dd, as the `date` column expects.
+  static String dateOnly(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
