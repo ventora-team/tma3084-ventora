@@ -222,7 +222,7 @@ BEGIN
 
     v_future := (p_pickup_at AT TIME ZONE 'Asia/Kuching')::date > v_today;
 
-    IF p_channel NOT IN (
+    IF p_channel IS NULL OR p_channel NOT IN (
         'walk_in', 'whatsapp', 'phone',
         'tiktok', 'facebook', 'other'
     ) THEN
@@ -369,7 +369,7 @@ BEGIN
                 'This customer has already redeemed this voucher.';
         END IF;
 
-        IF v_voucher.redemption_type NOT IN (
+        IF v_voucher.redemption_type IS NULL OR v_voucher.redemption_type NOT IN (
             'once_per_customer',
             'unlimited',
             'once_per_order'
@@ -655,7 +655,7 @@ BEGIN
     END IF;
 
     -- 2. Validate payment method (SRS 5)
-    IF p_payment_method NOT IN ('cash', 'duitnow_qr', 'bank_transfer', 'other') THEN
+    IF p_payment_method IS NULL OR p_payment_method NOT IN ('cash', 'duitnow_qr', 'bank_transfer', 'other') THEN
         RAISE EXCEPTION 'Invalid payment method.';
     END IF;
 
