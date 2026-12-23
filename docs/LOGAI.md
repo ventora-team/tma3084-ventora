@@ -454,7 +454,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Verification & GitHub PR Link:** Not yet run. Needs `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub test/features/auth/change_password_test.dart` on the Windows machine. Reviewer: pending. PR: pending.
 
 ---
-
+  
 ## AI-024
 
 - **Date:** 23 Dec 2026
@@ -465,7 +465,31 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **AI Output Summary:** Migration replaces the two read policies with one `is_strict_owner()` policy and adds `purge_expired_activity_log()` (one month). Admin tab and sidebar hide Activity Log for non-owners through `canOpenAdminSection`. Four unit tests for the rule.
 - **Human Refinement & Debugging:**
   - Found by reading the live policies: `is_owner()` includes Admin, so the "owner reads activity" policy let Admin read the log.
+  - Local database check (`supabase/tests/fr12_rls_check.sql`): admin reads 0 rows, owner reads 1 row.
   - Open: the purge is not scheduled yet. Needs pg_cron set up and checked on the project.
-  - Open: the migration is not yet tested on a local database. Needs an admin query to return zero rows.
-- **Verification & GitHub PR Link:** Not yet run. Needs `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub test/features/admin/admin_sections_test.dart` on the Windows machine, and `supabase db reset` locally. Reviewer: pending. PR: pending.
+- **Verification & GitHub PR Link:**
+  - `dart format`: clean.
+  - `flutter analyze --no-pub`: no issues found.
+  - `flutter test --no-pub test/features/admin/admin_sections_test.dart`: 4 passed.
+  - `supabase db reset`: all migrations applied, no errors.
+  - PR #80 (approved, CI passed).
+
+## AI-025
+
+- **Date:** 23 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** FR-AI-02 Complaints v0.2 update (`supabase/migrations/20261223130000_complaints_released_fr_ai_02.sql`, `lib/features/complaints/`, `test/features/complaints/complaint_box_test.dart`)
+- **AI Tool & Model Used:** Antigravity (Gemini)
+- **Specification / Prompt Provided:** Update FR-AI-02 per SRS v0.2 / SDS Table 3.1/4.1 and AZ-Stacker confirmation: stop deleting complaints on release (add `released` status and keep row), add nullable `order_id` FK to `public.orders(id)`, allow staff to read their own flagged complaints, log `complaint_release` via `log_event` RPC on release, and add `Released` filter chip and badge in `ComplaintsPage`.
+- **AI Output Summary:** Migration updating `complaints_status_check` to `('new', 'handled', 'released')`, adding nullable `order_id`, and adding `"staff reads own flagged complaints"` RLS policy; `ComplaintStatus.released` and `ComplaintStore.release()` replacing `remove()`; `onReleaseLogged` callback on `ComplaintBox`; `SupabaseComplaintStore.release()` calling `UPDATE` + `log_event` (`p_type: 'complaint_release'`); `ComplaintsPage` `Released` filter chip and badge (hides Release button when already released); updated unit tests.
+- **Human Refinement & Debugging:**
+  - Verified `log_event` RPC parameter names (`p_type`, `p_summary`) against `logAiApproval()` in `lib/features/ai/data/ai_service.dart`.
+  - Kept the migration unpushed to live Supabase until after review.
+  - Open: `complaint_release` is not in the `activity_log` event type check, so the audit insert fails silently. Fix needed before merge.
+  - Open: staff have no UPDATE policy on `complaints`, so a staff release would not change the row. Release should be limited to Owner and Admin.
+- **Verification & GitHub PR Link:**
+  - `dart format`: clean (`4` files checked).
+  - `flutter analyze --no-pub`: no issues found.
+  - `flutter test --no-pub test/features/complaints/complaint_box_test.dart test/widget_test.dart test/features/accessibility_test.dart`: 21 passed, 1 skipped.
+  - Branch: `feature/FR-AI-02-srs-v02` (PR #77).
 

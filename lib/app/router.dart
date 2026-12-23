@@ -175,6 +175,7 @@ class _HomePageState extends State<HomePage> {
     _Section.complaints => ComplaintsPage(
       complaints: widget.complaints,
       onRelease: _releaseToReply,
+      canRelease: _ownerSide,
     ),
     _Section.admin => AdminPage(
       section: _adminSection,

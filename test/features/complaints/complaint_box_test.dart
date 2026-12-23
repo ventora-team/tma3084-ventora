@@ -6,9 +6,15 @@ class _ThrowingLoadStore extends MemoryComplaintStore {
   Future<List<Complaint>> fetchAll() async => throw Exception('offline');
 }
 
+class _ThrowingReleaseStore extends MemoryComplaintStore {
+  @override
+  Future<void> release(Complaint complaint) async =>
+      throw StateError('not allowed');
+}
+
 void main() {
   group('MemoryComplaintStore', () {
-    test('adds newest first with incremental ids and removes items', () async {
+    test('adds newest first with incremental ids and releases items', () async {
       final store = MemoryComplaintStore();
       final first = await store.add('First', byHand: false);
       final second = await store.add('Second', byHand: true);
@@ -18,17 +24,19 @@ void main() {
       final all = await store.fetchAll();
       expect(all.map((c) => c.message).toList(), ['Second', 'First']);
 
-      await store.remove(first!);
+      await store.release(first!);
       final after = await store.fetchAll();
-      expect(after.map((c) => c.message).toList(), ['Second']);
+      expect(after, hasLength(2));
+      expect(first.status, ComplaintStatus.released);
     });
   });
 
   group('ComplaintBox', () {
     test(
-      'add, markHandled, and release update counts and notify listeners',
+      'add, markHandled, and release persist row, update counts, and log',
       () async {
-        final box = ComplaintBox();
+        final logged = <Complaint>[];
+        final box = ComplaintBox(onReleaseLogged: (c) async => logged.add(c));
         var notifications = 0;
         box.addListener(() => notifications++);
 
@@ -46,7 +54,10 @@ void main() {
 
         final released = await box.release(item);
         expect(released, 'Wrong flavour');
-        expect(box.items, isEmpty);
+        expect(box.items, hasLength(1));
+        expect(item.status, ComplaintStatus.released);
+        expect(box.newCount, 0);
+        expect(logged, [item]);
         expect(notifications, 3);
       },
     );
@@ -69,6 +80,15 @@ void main() {
       expect(box.loading, isFalse);
       expect(box.loadError, contains('Could not load complaints'));
       expect(box.items, isEmpty);
+    });
+
+    test('release keeps local status unchanged when store throws', () async {
+      final box = ComplaintBox(store: _ThrowingReleaseStore());
+      await box.add('Wrong order', byHand: false);
+      final item = box.items.single;
+
+      await expectLater(() => box.release(item), throwsStateError);
+      expect(item.status, ComplaintStatus.newComplaint);
     });
 
     test('clearLocal resets items, loading, and loadError', () async {

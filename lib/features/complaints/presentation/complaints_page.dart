@@ -2,17 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/complaint_box.dart';
 
-enum _ComplaintFilter { all, open, handled }
+enum _ComplaintFilter { all, open, handled, released }
 
 class ComplaintsPage extends StatefulWidget {
   const ComplaintsPage({
     super.key,
     required this.complaints,
     required this.onRelease,
+    this.canRelease = true,
   });
 
   final ComplaintBox complaints;
   final ValueChanged<Complaint> onRelease;
+  final bool canRelease;
 
   @override
   State<ComplaintsPage> createState() => _ComplaintsPageState();
@@ -34,6 +36,8 @@ class _ComplaintsPageState extends State<ComplaintsPage> {
       items.where((c) => c.status == ComplaintStatus.newComplaint).toList(),
     _ComplaintFilter.handled =>
       items.where((c) => c.status == ComplaintStatus.handled).toList(),
+    _ComplaintFilter.released =>
+      items.where((c) => c.status == ComplaintStatus.released).toList(),
   };
 
   Future<void> _markHandled(Complaint c) async {
@@ -120,6 +124,12 @@ class _ComplaintsPageState extends State<ComplaintsPage> {
                         onSelected: (_) =>
                             setState(() => _filter = _ComplaintFilter.handled),
                       ),
+                      ChoiceChip(
+                        label: const Text('Released'),
+                        selected: _filter == _ComplaintFilter.released,
+                        onSelected: (_) =>
+                            setState(() => _filter = _ComplaintFilter.released),
+                      ),
                     ],
                   ),
                 ),
@@ -165,11 +175,11 @@ class _ComplaintsPageState extends State<ComplaintsPage> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Chip(
-                              label: Text(
-                                c.status == ComplaintStatus.newComplaint
-                                    ? 'New'
-                                    : 'Handled',
-                              ),
+                              label: Text(switch (c.status) {
+                                ComplaintStatus.newComplaint => 'New',
+                                ComplaintStatus.handled => 'Handled',
+                                ComplaintStatus.released => 'Released',
+                              }),
                             ),
                             Text(c.flaggedByLabel),
                             Text(
@@ -203,12 +213,14 @@ class _ComplaintsPageState extends State<ComplaintsPage> {
                                       : 'Mark handled',
                                 ),
                               ),
-                            TextButton(
-                              onPressed: _updating.contains(c)
-                                  ? null
-                                  : () => widget.onRelease(c),
-                              child: const Text('Release to reply flow'),
-                            ),
+                            if (widget.canRelease &&
+                                c.status != ComplaintStatus.released)
+                              TextButton(
+                                onPressed: _updating.contains(c)
+                                    ? null
+                                    : () => widget.onRelease(c),
+                                child: const Text('Release to reply flow'),
+                              ),
                           ],
                         ),
                       ],
