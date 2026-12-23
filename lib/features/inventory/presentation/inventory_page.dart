@@ -28,6 +28,7 @@ class _InventoryPageState extends State<InventoryPage> {
   late final _repo = InventoryRepository(MenuRepository());
   _Filter _filter = _Filter.all;
   List<MenuItem> _items = const [];
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -36,9 +37,16 @@ class _InventoryPageState extends State<InventoryPage> {
   }
 
   Future<void> _load() async {
-    final items = await _repo.fetchProducts();
-    if (!mounted) return;
-    setState(() => _items = items);
+    try {
+      final items = await _repo.fetchProducts();
+      if (!mounted) return;
+      setState(() => _items = items);
+    } catch (_) {
+      // Inline message, not a SnackBar: a SnackBar here would queue ahead of
+      // other messages on the same screen.
+      if (!mounted) return;
+      setState(() => _loadFailed = true);
+    }
   }
 
   void _refresh() => setState(() {});
@@ -72,7 +80,12 @@ class _InventoryPageState extends State<InventoryPage> {
           ],
         ),
         const SizedBox(height: 16),
-        if (visible.isEmpty)
+        if (_loadFailed)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('Could not load products.')),
+          )
+        else if (visible.isEmpty)
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: Text('No products match this filter.')),

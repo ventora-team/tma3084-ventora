@@ -22,6 +22,19 @@ class _MenuScreenState extends State<MenuScreen> {
 
   void _reload() => setState(() => _items = _repo.fetchItems());
 
+  Future<void> _setAvailable(MenuItem item, bool value) async {
+    setState(() => item.available = value);
+    try {
+      await _repo.setAvailable(item, value);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => item.available = !value);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not update availability.')),
+      );
+    }
+  }
+
   Future<void> _openForm([MenuItem? item]) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => MenuItemFormScreen(item: item)),
@@ -101,7 +114,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   return _MenuCard(
                     item: item,
                     onEdit: () => _openForm(item),
-                    onToggle: (v) => setState(() => item.available = v),
+                    onToggle: (v) => _setAvailable(item, v),
                   );
                 },
               );
