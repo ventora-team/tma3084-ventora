@@ -25,7 +25,8 @@ void main() {
         home: ChangePasswordScreen(
           onDone: () => done++,
           onSignOut: () => signedOut++,
-          save: save ??
+          save:
+              save ??
               (p) async {
                 saved.add(p);
               },
@@ -45,7 +46,10 @@ void main() {
     await pumpScreen(t);
     await fill(t, 'short', 'short');
 
-    expect(find.text('Password must be at least 8 characters.'), findsOneWidget);
+    expect(
+      find.text('Password must be at least 8 characters.'),
+      findsOneWidget,
+    );
     expect(saved, isEmpty);
     expect(done, 0);
   });
@@ -73,10 +77,7 @@ void main() {
     await fill(t, 'newpassword1', 'newpassword1');
     await t.pumpAndSettle();
 
-    expect(
-      find.text('Could not change password. Try again.'),
-      findsOneWidget,
-    );
+    expect(find.text('Could not change password. Try again.'), findsOneWidget);
     expect(done, 0);
   });
 
