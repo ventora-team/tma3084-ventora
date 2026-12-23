@@ -12,6 +12,9 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
 | TC-NAS-04 | FR-AI-01, FR-AI-02 | Live Supabase `complaints` RLS (anon) & `gemini-test` v11 | Integration (Live) | Nasriq | 2026-12-07 | Pass |
 | TC-NAS-05 | FR-AI-02 | Live Supabase authenticated RLS (`testuser1` vs `owner`) | Integration (Live) | Nasriq | 2026-12-08 | Pass |
 | TC-NAS-06 | FR-AI-01 (AI-07, NFR-01) | 20-question AI draft quality (`notes/test-ai-quality.ps1`) | Integration (Live) | Nasriq | 2026-12-08 | Pass (16/20, 80%) |
+| TC-NAS-07 | FR-AI-01 | `ai-reply-draft` Edge Function (PR #66: redaction, `language`, `reason` codes) | Unit (Deno) | Nasriq | 2026-12-23 | Pass (16/16) |
+| TC-NAS-08 | FR-AI-01 | `ai_service_test.dart` (PR #66: PII redaction, error messages) | Unit (Flutter) | Nasriq | 2026-12-23 | Pass (10/10) |
+| TC-NAS-09 | FR-20 | `reply_templates_test.dart` (PR #70: categories, role UI, fallback) | Unit & Widget (Flutter) | Nasriq | 2026-12-23 | Pass (6/6) |
 | SUS-T01 | NFR-SUS-01 | Accessibility: contrast (`>= 4.5:1`), labels, `200%` text scale | Widget & Audit (Flutter) | Nasriq | 2026-12-09 | Pass (`0/0/0`) |
 | SUS-T02 | NFR-SUS-02 | Cold start-up time on Android (`vivo V2507A`, Android 16) | Device (ADB) | Nasriq | 2026-12-08 | Pass (`251 ms` avg) |
 | SUS-T03 | FR-SUS-01 | Offline AI template fallback & complaint `Retry` | Device (Airplane mode) | Nasriq | 2026-12-08 | Pass (`0` lost) |
@@ -131,6 +134,60 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
   2. Record response latency, sold-out handling, and redaction.
 - **Expected Result:** `>= 16/20` (`80%`) drafts returned within `10 s`.
 - **Actual Result:** `16/20` (`80%`) usable drafts returned in `0.74 s - 6.73 s`; sold-out items refused and amounts redacted; 4 hit the `7.5 s` timeout fallback cleanly.
+- **Status:** Pass
+
+## TC-NAS-07
+- **Related FR-ID:** FR-AI-01 (AI-02, NFR-AI-04, NFR-01)
+- **Feature / Module:** `ai-reply-draft` Edge Function (renamed from `gemini-test` in PR #65, updated in PR #66)
+- **Test Type:** Unit (Deno)
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 23 Dec 2026
+- **Build / Version:** `develop` (`7936152`, PR #66 `eefc309`)
+- **Device / Android Version:** Windows 11 (Deno local test runner)
+- **Test File / Function:** `supabase/functions/ai-reply-draft/index_test.ts`
+- **LOGAI Entry No.:** AI-019
+- **Test Objective:** Verify active-staff auth guard, daily cap, menu context, financial/phone/name redaction (`stripSensitiveData`), `language=ms` Bahasa Melayu instruction, timeout/unavailable/unauthorized `reason` codes, and CORS headers.
+- **Preconditions:** Mocked `fetch` for Supabase RPC, `products`, and Gemini API.
+- **Test Steps:**
+  1. Run `deno test --allow-env supabase/functions/ai-reply-draft`.
+- **Expected Result:** All 16 Deno tests pass.
+- **Actual Result:** 16 passed, 0 failed (`18ms`).
+- **Status:** Pass
+
+## TC-NAS-08
+- **Related FR-ID:** FR-AI-01 (AI-02, NFR-AI-04)
+- **Feature / Module:** Flutter AI service (`ai_service.dart`)
+- **Test Type:** Unit (Flutter)
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 23 Dec 2026
+- **Build / Version:** `develop` (`7936152`, PR #66 `eefc309`)
+- **Device / Android Version:** Windows 11 (`flutter test`)
+- **Test File / Function:** `test/features/ai/ai_service_test.dart`
+- **LOGAI Entry No.:** AI-019
+- **Test Objective:** Verify client-side financial, phone (mobile + landline), and name redaction, `ReplyLanguage` toggle mapping, and `AiUnavailable` error messages for `daily_limit`, `timeout`, `unauthorized`, and fallback reasons.
+- **Preconditions:** Dependencies fetched.
+- **Test Steps:**
+  1. Run `flutter test --no-pub test/features/ai/ai_service_test.dart`.
+- **Expected Result:** All 10 tests pass.
+- **Actual Result:** 10 passed, 0 failed.
+- **Status:** Pass
+
+## TC-NAS-09
+- **Related FR-ID:** FR-20
+- **Feature / Module:** Reply templates & categories (`ReplyTemplatesPage`, `TemplateBox`, `ReplyPage`)
+- **Test Type:** Unit & Widget (Flutter)
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 23 Dec 2026
+- **Build / Version:** `develop` (`7936152`, PR #70)
+- **Device / Android Version:** Windows 11 (`flutter test`)
+- **Test File / Function:** `test/features/templates/reply_templates_test.dart`
+- **LOGAI Entry No.:** AI-020
+- **Test Objective:** Verify category CRUD, category-delete warning dialog reassigning templates to `Unassigned`, staff read-only visibility (no edit/delete controls), and `ReplyPage` fallback to built-in templates on AI error.
+- **Preconditions:** Dependencies fetched.
+- **Test Steps:**
+  1. Run `flutter test --no-pub test/features/templates/reply_templates_test.dart`.
+- **Expected Result:** All 6 tests pass.
+- **Actual Result:** 6 passed, 0 failed.
 - **Status:** Pass
 
 ## SUS-T01
