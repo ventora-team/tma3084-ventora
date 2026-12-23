@@ -6,6 +6,7 @@ import '../features/inventory/presentation/inventory_page.dart';
 import '../features/admin/presentation/admin_page.dart';
 import '../features/ai/data/ai_service.dart';
 import '../features/complaints/domain/complaint_box.dart';
+import '../features/enquiries/domain/enquiry.dart';
 import '../features/templates/domain/reply_template.dart';
 import 'session.dart';
 import '../features/menu/presentation/menu_screen.dart';
@@ -77,6 +78,7 @@ class HomePage extends StatefulWidget {
     this.onAiApproved,
     this.draftWithLanguage,
     this.templates,
+    this.enquiries,
   });
 
   final DraftReply draft;
@@ -85,6 +87,7 @@ class HomePage extends StatefulWidget {
   final VoidCallback? onSignOut;
   final Future<void> Function()? onAiApproved;
   final TemplateBox? templates;
+  final EnquiryBox? enquiries;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -178,6 +181,7 @@ class _HomePageState extends State<HomePage> {
       onSectionChanged: (i) => setState(() => _adminSection = i),
       showTabs: !wide,
       templates: widget.templates,
+      enquiries: widget.enquiries,
     ),
     _Section.voucher => const VoucherPage(isOwner: false),
     _Section.points => const LoyaltyPage(),
