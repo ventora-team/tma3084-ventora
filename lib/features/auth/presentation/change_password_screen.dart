@@ -4,6 +4,21 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Shown after sign-in while the account has a temporary password (SRS FR-11).
 /// The user must choose a new password before using the app.
+/// Turns a save failure into a message the user can act on (SRS FR-11).
+/// Known Supabase Auth codes get a specific message; anything else keeps the
+/// generic text so internal details are not shown.
+String changePasswordErrorMessage(Object error) {
+  if (error is AuthException) {
+    switch (error.code) {
+      case 'same_password':
+        return 'Choose a password different from your temporary one.';
+      case 'weak_password':
+        return 'That password is too weak. Choose a stronger one.';
+    }
+  }
+  return 'Could not change password. Try again.';
+}
+
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({
     super.key,
@@ -58,9 +73,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       await (widget.save ?? _defaultSave)(p);
       if (!mounted) return;
       widget.onDone();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Could not change password. Try again.');
+        setState(() => _error = changePasswordErrorMessage(e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

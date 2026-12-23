@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mawar_cake_house/features/auth/presentation/change_password_screen.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   late List<String> saved;
@@ -88,5 +89,36 @@ void main() {
 
     expect(signedOut, 1);
     expect(saved, isEmpty);
+  });
+
+  testWidgets('says why the new password was refused (same as temporary)', (
+    t,
+  ) async {
+    await pumpScreen(
+      t,
+      save: (_) async => throw AuthException(
+        'New password should be different from the old password.',
+        code: 'same_password',
+      ),
+    );
+    await fill(t, 'newpassword1', 'newpassword1');
+    await t.pumpAndSettle();
+
+    expect(
+      find.text('Choose a password different from your temporary one.'),
+      findsOneWidget,
+    );
+    expect(done, 0);
+  });
+
+  test('maps known auth codes and keeps the generic message otherwise', () {
+    expect(
+      changePasswordErrorMessage(AuthException('weak', code: 'weak_password')),
+      'That password is too weak. Choose a stronger one.',
+    );
+    expect(
+      changePasswordErrorMessage(Exception('network')),
+      'Could not change password. Try again.',
+    );
   });
 }

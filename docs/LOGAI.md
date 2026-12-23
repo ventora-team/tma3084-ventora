@@ -454,8 +454,27 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Verification & GitHub PR Link:** Not yet run. Needs `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub test/features/auth/change_password_test.dart` on the Windows machine. Reviewer: pending. PR: pending.
 
 ---
-
+  
 ## AI-024
+
+- **Date:** 23 Dec 2026
+- **Owner:** Adam Zackery bin Mohammad (Team Leader)
+- **Target Feature / Module:** Activity log (FR-12): `supabase/migrations/20261223140000_activity_log_owner_only.sql`, `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`, `test/features/admin/admin_sections_test.dart`
+- **AI Tool & Model Used:** Claude Code, Claude Haiku 5.5
+- **Specification / Prompt Provided:** Review the activity log against FR-12 (Owner only, one-month retention) and fix the gaps found: Admin could read the log, staff could read rows about themselves, and nothing deleted old rows.
+- **AI Output Summary:** Migration replaces the two read policies with one `is_strict_owner()` policy and adds `purge_expired_activity_log()` (one month). Admin tab and sidebar hide Activity Log for non-owners through `canOpenAdminSection`. Four unit tests for the rule.
+- **Human Refinement & Debugging:**
+  - Found by reading the live policies: `is_owner()` includes Admin, so the "owner reads activity" policy let Admin read the log.
+  - Local database check (`supabase/tests/fr12_rls_check.sql`): admin reads 0 rows, owner reads 1 row.
+  - Open: the purge is not scheduled yet. Needs pg_cron set up and checked on the project.
+- **Verification & GitHub PR Link:**
+  - `dart format`: clean.
+  - `flutter analyze --no-pub`: no issues found.
+  - `flutter test --no-pub test/features/admin/admin_sections_test.dart`: 4 passed.
+  - `supabase db reset`: all migrations applied, no errors.
+  - PR #80 (approved, CI passed).
+
+## AI-025
 
 - **Date:** 23 Dec 2026
 - **Owner:** Nasriq (Backend and AI)
@@ -466,6 +485,8 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Human Refinement & Debugging:**
   - Verified `log_event` RPC parameter names (`p_type`, `p_summary`) against `logAiApproval()` in `lib/features/ai/data/ai_service.dart`.
   - Kept the migration unpushed to live Supabase until after review.
+  - Open: `complaint_release` is not in the `activity_log` event type check, so the audit insert fails silently. Fix needed before merge.
+  - Open: staff have no UPDATE policy on `complaints`, so a staff release would not change the row. Release should be limited to Owner and Admin.
 - **Verification & GitHub PR Link:**
   - `dart format`: clean (`4` files checked).
   - `flutter analyze --no-pub`: no issues found.
