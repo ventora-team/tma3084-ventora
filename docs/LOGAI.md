@@ -453,3 +453,19 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Open: `loadRoleForSession` now selects `must_change_password`. Until migration `20261223110000` is live, this column does not exist and sign-in will fail. Do not merge this branch before the migration is applied.
 - **Verification & GitHub PR Link:** Not yet run. Needs `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub test/features/auth/change_password_test.dart` on the Windows machine. Reviewer: pending. PR: pending.
 
+---
+
+## AI-024
+
+- **Date:** 23 Dec 2026
+- **Owner:** Adam Zackery bin Mohammad (Team Leader)
+- **Target Feature / Module:** Activity log (FR-12): `supabase/migrations/20261223130000_activity_log_owner_only.sql`, `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`, `test/features/admin/admin_sections_test.dart`
+- **AI Tool & Model Used:** Claude Code, Claude Haiku 5.5
+- **Specification / Prompt Provided:** Review the activity log against FR-12 (Owner only, one-month retention) and fix the gaps found: Admin could read the log, staff could read rows about themselves, and nothing deleted old rows.
+- **AI Output Summary:** Migration replaces the two read policies with one `is_strict_owner()` policy and adds `purge_expired_activity_log()` (one month). Admin tab and sidebar hide Activity Log for non-owners through `canOpenAdminSection`. Four unit tests for the rule.
+- **Human Refinement & Debugging:**
+  - Found by reading the live policies: `is_owner()` includes Admin, so the "owner reads activity" policy let Admin read the log.
+  - Open: the purge is not scheduled yet. Needs pg_cron set up and checked on the project.
+  - Open: the migration is not yet tested on a local database. Needs an admin query to return zero rows.
+- **Verification & GitHub PR Link:** Not yet run. Needs `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub test/features/admin/admin_sections_test.dart` on the Windows machine, and `supabase db reset` locally. Reviewer: pending. PR: pending.
+

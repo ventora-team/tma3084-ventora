@@ -24,6 +24,10 @@ const adminSections = <(String, IconData)>[
   ('Activity Log', Icons.history),
 ];
 
+/// Whether this role may open an Admin section. The Activity Log is Owner only (SRS FR-12).
+bool canOpenAdminSection(String label, Role role) =>
+    label != 'Activity Log' || role == Role.owner;
+
 /// Owner's Admin tab.
 class AdminPage extends StatelessWidget {
   const AdminPage({
@@ -81,14 +85,15 @@ class AdminPage extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          for (var i = 0; i < adminSections.length; i++) ...[
-            ChoiceChip(
-              label: Text(adminSections[i].$1),
-              selected: i == section,
-              onSelected: (_) => onSectionChanged(i),
-            ),
-            const SizedBox(width: 8),
-          ],
+          for (var i = 0; i < adminSections.length; i++)
+            if (canOpenAdminSection(adminSections[i].$1, currentRole.value)) ...[
+              ChoiceChip(
+                label: Text(adminSections[i].$1),
+                selected: i == section,
+                onSelected: (_) => onSectionChanged(i),
+              ),
+              const SizedBox(width: 8),
+            ],
         ],
       ),
     );
@@ -97,6 +102,10 @@ class AdminPage extends StatelessWidget {
   Widget _body() {
     final i = section < adminSections.length ? section : 0;
     final label = adminSections[i].$1;
+
+    if (!canOpenAdminSection(label, currentRole.value)) {
+      return const Center(child: Text('Only the owner can open this section.'));
+    }
 
     if (label == 'Staff & Roles') {
       return StaffRolesPage(isOwner: currentRole.value == Role.owner);

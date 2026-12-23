@@ -319,7 +319,8 @@ class _WideSidebar extends StatelessWidget {
                   ),
                   if (sections[i] == _Section.admin && i == selected)
                     for (var j = 0; j < adminSections.length; j++)
-                      ListTile(
+                      if (canOpenAdminSection(adminSections[j].$1, currentRole.value))
+                        ListTile(
                         dense: true,
                         contentPadding: const EdgeInsets.only(
                           left: 48,
