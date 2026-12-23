@@ -459,7 +459,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 
 - **Date:** 23 Dec 2026
 - **Owner:** Adam Zackery bin Mohammad (Team Leader)
-- **Target Feature / Module:** Activity log (FR-12): `supabase/migrations/20261223130000_activity_log_owner_only.sql`, `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`, `test/features/admin/admin_sections_test.dart`
+- **Target Feature / Module:** Activity log (FR-12): `supabase/migrations/20261223140000_activity_log_owner_only.sql`, `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`, `test/features/admin/admin_sections_test.dart`
 - **AI Tool & Model Used:** Claude Code, Claude Haiku 5.5
 - **Specification / Prompt Provided:** Review the activity log against FR-12 (Owner only, one-month retention) and fix the gaps found: Admin could read the log, staff could read rows about themselves, and nothing deleted old rows.
 - **AI Output Summary:** Migration replaces the two read policies with one `is_strict_owner()` policy and adds `purge_expired_activity_log()` (one month). Admin tab and sidebar hide Activity Log for non-owners through `canOpenAdminSection`. Four unit tests for the rule.
