@@ -54,9 +54,13 @@ Use this tab to draft replies to customer WhatsApp or Instagram messages:
   - Original customer message
 - Tap **Mark handled** once resolved (records `Handled at` timestamp).
 
-### 3.2 Admin Tab: Staff Accounts & Activity Log (FR-11, FR-12)
-- Register new staff accounts (minimum 8-character password; duplicate usernames are blocked), change roles (`staff` / `admin`), activate or deactivate accounts (with owner confirmation), and reset staff passwords.
+### 3.2 Admin Tab: Staff Accounts, Enquiries & Activity Log (FR-11, FR-12, FR-17)
+- Register new staff accounts (minimum 8-character password; duplicate usernames are blocked), change roles (`staff` / `admin`), activate or deactivate accounts (with owner confirmation), and reset staff passwords (owner only).
+- **Enquiries (`FR-17`):** Log customer enquiries (`ENQ-YYYY-MM-XXXX`, optional order link), mark open enquiries resolved, assign to staff (owner/admin), reopen resolved enquiries (owner/admin only), and review communication history filtered by channel (`AI`, `Template`, `WhatsApp`), date, and staff. Only the **Owner** can soft-delete history entries to the 30-day Trash or restore them.
 - *(Add Activity Log steps once `FR-12` UI is merged.)*
 
 ## 4. Public QR Menu (Customer Browser View)
-- *(Add QR link and usage steps once `FR-06` / QR menu PR is merged.)*
+- The public QR menu is a read-only, no-login page backed by the Supabase `public_menu` view (`GET https://<project>.supabase.co/rest/v1/public_menu?select=*`).
+- Only safe customer-facing columns are exposed (product details and sizes from `product_sizes`). Halal certification is shown as one shop-wide halal image on the menu, not a per-item label.
+- Items with zero stock remain visible on the QR menu labelled **Out of Stock** (`FR-07`) until an item is deactivated.
+- *(Add the final printed QR image / hosted page URL before client handover.)*
