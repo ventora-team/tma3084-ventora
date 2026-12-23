@@ -96,57 +96,60 @@ void main() {
   });
 
   group('MenuRepository.save', () {
-    test('new item with a price inserts the product and a Standard size', () async {
-      final store = FakeMenuStore();
-      await MenuRepository(store).save(
-        MenuItem(id: '', name: 'Cake', category: 'Cake', priceSen: 1000),
-      );
-      expect(store.calls, ['insertProduct', 'insertSize:1:1000']);
-    });
+    test(
+      'new item with a price inserts the product and a Standard size',
+      () async {
+        final store = FakeMenuStore();
+        await MenuRepository(store).save(
+          MenuItem(id: '', name: 'Cake', category: 'Cake', priceSen: 1000),
+        );
+        expect(store.calls, ['insertProduct', 'insertSize:1:1000']);
+      },
+    );
 
     test('new item without a price inserts only the product', () async {
       final store = FakeMenuStore();
-      await MenuRepository(store).save(
-        MenuItem(id: '', name: 'Cake', category: 'Cake'),
-      );
+      await MenuRepository(store)
+          .save(MenuItem(id: '', name: 'Cake', category: 'Cake'));
       expect(store.calls, ['insertProduct']);
     });
 
-    test('existing item with a size updates the product and the size price', () async {
-      final store = FakeMenuStore();
-      await MenuRepository(store).save(
-        MenuItem(
-          id: '5',
-          name: 'Cake',
-          category: 'Cake',
-          priceSen: 1200,
-          sizeId: 9,
-        ),
-      );
-      expect(store.calls, ['updateProduct:5', 'updateSize:9:1200']);
-    });
+    test(
+      'existing item with a size updates the product and the size price',
+      () async {
+        final store = FakeMenuStore();
+        await MenuRepository(store).save(
+          MenuItem(
+            id: '5',
+            name: 'Cake',
+            category: 'Cake',
+            priceSen: 1200,
+            sizeId: 9,
+          ),
+        );
+        expect(store.calls, ['updateProduct:5', 'updateSize:9:1200']);
+      },
+    );
 
     test('clearing the price deletes the Standard size', () async {
       final store = FakeMenuStore();
-      await MenuRepository(store).save(
-        MenuItem(id: '5', name: 'Cake', category: 'Cake', sizeId: 9),
-      );
+      await MenuRepository(store)
+          .save(MenuItem(id: '5', name: 'Cake', category: 'Cake', sizeId: 9));
       expect(store.calls, ['updateProduct:5', 'deleteSize:9']);
     });
 
     test('setting a price on an item with no size inserts one', () async {
       final store = FakeMenuStore();
-      await MenuRepository(store).save(
-        MenuItem(id: '5', name: 'Cake', category: 'Cake', priceSen: 800),
-      );
+      await MenuRepository(
+        store,
+      ).save(MenuItem(id: '5', name: 'Cake', category: 'Cake', priceSen: 800));
       expect(store.calls, ['updateProduct:5', 'insertSize:5:800']);
     });
 
     test('item with no price and no size only updates the product', () async {
       final store = FakeMenuStore();
-      await MenuRepository(store).save(
-        MenuItem(id: '5', name: 'Cake', category: 'Cake'),
-      );
+      await MenuRepository(store)
+          .save(MenuItem(id: '5', name: 'Cake', category: 'Cake'));
       expect(store.calls, ['updateProduct:5']);
     });
   });
@@ -217,18 +220,21 @@ void main() {
       expect(repo.isUnitInUse('box'), isFalse);
     });
 
-    test('moveItemsToCategory updates the store and the cached items', () async {
-      final store = FakeMenuStore([
-        MenuItem(id: '1', name: 'A', category: 'Cake'),
-        MenuItem(id: '2', name: 'B', category: 'Cookie'),
-      ]);
-      final repo = MenuRepository(store);
-      await repo.fetchItems();
-      await repo.moveItemsToCategory('Cake', kUnassignedCategory);
+    test(
+      'moveItemsToCategory updates the store and the cached items',
+      () async {
+        final store = FakeMenuStore([
+          MenuItem(id: '1', name: 'A', category: 'Cake'),
+          MenuItem(id: '2', name: 'B', category: 'Cookie'),
+        ]);
+        final repo = MenuRepository(store);
+        await repo.fetchItems();
+        await repo.moveItemsToCategory('Cake', kUnassignedCategory);
 
-      expect(store.calls, ['updateCategory:Cake>Unassigned']);
-      expect(repo.countInCategory('Cake'), 0);
-      expect(repo.countInCategory(kUnassignedCategory), 1);
-    });
+        expect(store.calls, ['updateCategory:Cake>Unassigned']);
+        expect(repo.countInCategory('Cake'), 0);
+        expect(repo.countInCategory(kUnassignedCategory), 1);
+      },
+    );
   });
 }
