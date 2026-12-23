@@ -6,6 +6,12 @@ class _ThrowingLoadStore extends MemoryComplaintStore {
   Future<List<Complaint>> fetchAll() async => throw Exception('offline');
 }
 
+class _ThrowingReleaseStore extends MemoryComplaintStore {
+  @override
+  Future<void> release(Complaint complaint) async =>
+      throw StateError('not allowed');
+}
+
 void main() {
   group('MemoryComplaintStore', () {
     test('adds newest first with incremental ids and releases items', () async {
@@ -74,6 +80,15 @@ void main() {
       expect(box.loading, isFalse);
       expect(box.loadError, contains('Could not load complaints'));
       expect(box.items, isEmpty);
+    });
+
+    test('release keeps local status unchanged when store throws', () async {
+      final box = ComplaintBox(store: _ThrowingReleaseStore());
+      await box.add('Wrong order', byHand: false);
+      final item = box.items.single;
+
+      await expectLater(() => box.release(item), throwsStateError);
+      expect(item.status, ComplaintStatus.newComplaint);
     });
 
     test('clearLocal resets items, loading, and loadError', () async {

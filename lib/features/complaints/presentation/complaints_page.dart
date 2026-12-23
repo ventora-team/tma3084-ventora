@@ -9,10 +9,12 @@ class ComplaintsPage extends StatefulWidget {
     super.key,
     required this.complaints,
     required this.onRelease,
+    this.canRelease = true,
   });
 
   final ComplaintBox complaints;
   final ValueChanged<Complaint> onRelease;
+  final bool canRelease;
 
   @override
   State<ComplaintsPage> createState() => _ComplaintsPageState();
@@ -211,7 +213,8 @@ class _ComplaintsPageState extends State<ComplaintsPage> {
                                       : 'Mark handled',
                                 ),
                               ),
-                            if (c.status != ComplaintStatus.released)
+                            if (widget.canRelease &&
+                                c.status != ComplaintStatus.released)
                               TextButton(
                                 onPressed: _updating.contains(c)
                                     ? null

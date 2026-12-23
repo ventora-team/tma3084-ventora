@@ -57,23 +57,29 @@ class SupabaseComplaintStore implements ComplaintStore {
   @override
   Future<void> release(Complaint complaint) async {
     final id = complaint.id;
-    if (id == null) return;
-    await _supabase
+    if (id == null) {
+      throw StateError('Complaint has no database id');
+    }
+    final updated = await _supabase
         .from('complaints')
         .update({'status': 'released'})
         .eq('id', id)
+        .select('id')
         .timeout(const Duration(seconds: 15));
-    try {
-      await _supabase
-          .rpc(
-            'log_event',
-            params: {
-              'p_type': 'complaint_release',
-              'p_summary': 'Released complaint #$id to reply flow',
-            },
-          )
-          .timeout(const Duration(seconds: 5));
-    } catch (_) {}
+    if (updated.isEmpty) {
+      throw StateError(
+        'Could not release complaint: not allowed or row not found.',
+      );
+    }
+    await _supabase
+        .rpc(
+          'log_event',
+          params: {
+            'p_type': 'complaint_release',
+            'p_summary': 'Released complaint #$id to reply flow',
+          },
+        )
+        .timeout(const Duration(seconds: 5));
   }
 
   static Complaint _fromRow(Map<String, dynamic> row) {

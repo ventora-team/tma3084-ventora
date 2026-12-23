@@ -16,3 +16,12 @@ create policy "staff reads own flagged complaints" on public.complaints
     public.is_staff()
     and flagged_by_id = auth.uid()
   );
+
+-- Allow complaint_release audit entries via log_event().
+alter table public.activity_log drop constraint if exists activity_log_event_type_check;
+alter table public.activity_log add constraint activity_log_event_type_check
+  check (event_type in (
+    'login', 'status', 'deposit', 'payment', 'availability',
+    'points', 'menu', 'inventory', 'account', 'role_change',
+    'ai_approval', 'complaint_release'
+  ));
