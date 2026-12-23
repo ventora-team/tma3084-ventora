@@ -13,32 +13,35 @@ void main() {
   final today = InventoryRepository.today();
   DateTime days(int n) => today.add(Duration(days: n));
 
-  test('stateOf: a past replace-by date is expired, zero stock is sold out', () {
-    final expired = InventoryBatch(
-      id: 'x1',
-      productId: 'T',
-      quantity: 1,
-      receivedOn: days(-5),
-      replaceBy: days(-1),
-    );
-    final soldOut = InventoryBatch(
-      id: 'x2',
-      productId: 'T',
-      quantity: 0,
-      receivedOn: days(-1),
-      replaceBy: days(5),
-    );
-    final active = InventoryBatch(
-      id: 'x3',
-      productId: 'T',
-      quantity: 2,
-      receivedOn: days(0),
-      replaceBy: days(5),
-    );
-    expect(repo.stateOf(expired), BatchState.expired);
-    expect(repo.stateOf(soldOut), BatchState.soldOut);
-    expect(repo.stateOf(active), BatchState.active);
-  });
+  test(
+    'stateOf: a past replace-by date is expired, zero stock is sold out',
+    () {
+      final expired = InventoryBatch(
+        id: 'x1',
+        productId: 'T',
+        quantity: 1,
+        receivedOn: days(-5),
+        replaceBy: days(-1),
+      );
+      final soldOut = InventoryBatch(
+        id: 'x2',
+        productId: 'T',
+        quantity: 0,
+        receivedOn: days(-1),
+        replaceBy: days(5),
+      );
+      final active = InventoryBatch(
+        id: 'x3',
+        productId: 'T',
+        quantity: 2,
+        receivedOn: days(0),
+        replaceBy: days(5),
+      );
+      expect(repo.stateOf(expired), BatchState.expired);
+      expect(repo.stateOf(soldOut), BatchState.soldOut);
+      expect(repo.stateOf(active), BatchState.active);
+    },
+  );
 
   test('stockFor adds the active batches of seeded product M1', () {
     // Seed: B1 (3) and B2 (23), both still in date.
