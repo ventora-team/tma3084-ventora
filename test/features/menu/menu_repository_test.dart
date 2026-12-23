@@ -34,7 +34,12 @@ void main() {
 
   group('MenuItem.price', () {
     test('is priceSen in ringgit', () {
-      final item = MenuItem(id: '1', name: 'Cake', category: 'Cake', priceSen: 4550);
+      final item = MenuItem(
+        id: '1',
+        name: 'Cake',
+        category: 'Cake',
+        priceSen: 4550,
+      );
       expect(item.price, 45.5);
     });
 
