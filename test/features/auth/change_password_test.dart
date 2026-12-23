@@ -91,26 +91,25 @@ void main() {
     expect(saved, isEmpty);
   });
 
-  testWidgets(
-    'says why the new password was refused (same as temporary)',
-    (t) async {
-      await pumpScreen(
-        t,
-        save: (_) async => throw AuthException(
-          'New password should be different from the old password.',
-          code: 'same_password',
-        ),
-      );
-      await fill(t, 'newpassword1', 'newpassword1');
-      await t.pumpAndSettle();
+  testWidgets('says why the new password was refused (same as temporary)', (
+    t,
+  ) async {
+    await pumpScreen(
+      t,
+      save: (_) async => throw AuthException(
+        'New password should be different from the old password.',
+        code: 'same_password',
+      ),
+    );
+    await fill(t, 'newpassword1', 'newpassword1');
+    await t.pumpAndSettle();
 
-      expect(
-        find.text('Choose a password different from your temporary one.'),
-        findsOneWidget,
-      );
-      expect(done, 0);
-    },
-  );
+    expect(
+      find.text('Choose a password different from your temporary one.'),
+      findsOneWidget,
+    );
+    expect(done, 0);
+  });
 
   test('maps known auth codes and keeps the generic message otherwise', () {
     expect(
