@@ -59,8 +59,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       if (!mounted) return;
       widget.onDone();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'Could not change password. Try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
