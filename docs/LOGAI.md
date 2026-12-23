@@ -420,9 +420,42 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Open: `total_sen` in the function result holds the pre-SST amount; not yet checked against the Dart code.
 - **Verification & GitHub PR Link:** Local checks passed: cash order (SST 60, grand total 1060, deposit 318, balance 742 sen), DuitNow payment `pending_verification`, walk-in with no name and no pickup time accepted, future pickup without a phone rejected, history rows written, app role cannot delete history. Reviewer: pending. PR: [#67](https://github.com/ventora-team/tma3084-ventora/pull/67) (draft)
 
+## AI-022
+
+- **Date:** 23 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** FR-17 Enquiries and communication history (`supabase/migrations/20261223120000_enquiries_fr17.sql`, `lib/features/enquiries/`, `lib/features/admin/presentation/admin_page.dart`, `lib/app/router.dart`, `lib/main.dart`, `test/features/enquiries/enquiry_test.dart`)
+- **AI Tool & Model Used:** Antigravity (Gemini)
+- **Specification / Prompt Provided:** Implement FR-17 (Issue #68) from SRS v0.2 Table 3.17: `ENQ-YYYY-MM-XXXX` reference format, `open`/`resolved` statuses, nullable `order_id` FK to `public.orders(id)`, Owner/Admin assign and reopen (Staff refused), auto-reassign open enquiries when staff deactivate, communication history with filters (staff, date, channel: AI/template/WhatsApp) and customer phone numbers, Owner-only soft-delete to 30-day Trash, and 12-month/3-month retention policy note.
+- **AI Output Summary:** SQL migration with atomic `next_enquiry_reference()`, `is_strict_owner()`, `enquiries` and `communication_log` tables, RLS policies, `guard_enquiry_update` trigger (blocks staff reopen/assign), `profiles_reassign_enquiries` deactivation trigger, and `purge_expired_communication_trash()`; `EnquiryStore`, `MemoryEnquiryStore`, `EnquiryBox`, and `SupabaseEnquiryStore`; `EnquiriesPage` (`UI-14`) wired under `AdminPage` (`Enquiries`) and `MawarApp`; 6 unit and widget tests.
+- **Human Refinement & Debugging:**
+  - Switched `test/features/enquiries/enquiry_test.dart` import from `package:flutter/material.dart` to `package:material_ui/material_ui.dart` to match the repo's Material package and fix `No Material widget found` in tests.
+  - Kept the migration unpushed to live Supabase until after review and team agreement.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed`: clean on all changed and added files.
+  - `flutter analyze --no-pub`: no issues found.
+  - `flutter test --no-pub test/features/enquiries/enquiry_test.dart`: 6/6 passed.
+  - Issue: #68. Branch: `feature/FR-17-enquiries` (local, uncommitted).
+
 ---
 
 ## AI-023
+
+- **Date:** 23 Dec 2026
+- **Owner:** Adam Zackery bin Mohammad (Team Leader)
+- **Target Feature / Module:** Accounts and roles (FR-11), app side: `lib/features/auth/presentation/change_password_screen.dart`, `lib/main.dart`, `lib/app/session.dart`, `lib/features/admin/presentation/staff_roles_page.dart`
+- **AI Tool & Model Used:** Claude Code, Claude Haiku 5.5
+- **Specification / Prompt Provided:** Add the change-password screen shown after sign-in when `must_change_password` is set, and limit the staff password reset form to the owner. Read the existing reset form first, so nothing is duplicated.
+- **AI Output Summary:** New change-password screen (minimum 8 characters, match check, calls `clear_must_change_password` after the update). Sign-in reads the flag from `profiles`. The reset form on the staff page is shown to the owner only.
+- **Human Refinement & Debugging:**
+  - The reset form already existed on the staff page. The plan was changed to only hide it from admins, instead of adding a new one.
+  - Open: at sign-in the home page can show for a moment before the flag is read. Needs a loading gate.
+  - Open: `loadRoleForSession` now selects `must_change_password`. Until migration `20261223110000` is live, this column does not exist and sign-in will fail. Do not merge this branch before the migration is applied.
+- **Verification & GitHub PR Link:** Not yet run. Needs `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub test/features/auth/change_password_test.dart` on the Windows machine. Reviewer: pending. PR: pending.
+
+---
+
+## AI-024
 
 - **Date:** 23 Dec 2026
 - **Owner:** Nasriq (Backend and AI)
@@ -437,5 +470,5 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `dart format`: clean (`4` files checked).
   - `flutter analyze --no-pub`: no issues found.
   - `flutter test --no-pub test/features/complaints/complaint_box_test.dart test/widget_test.dart test/features/accessibility_test.dart`: 21 passed, 1 skipped.
-  - Branch: `feature/FR-AI-02-srs-v02` (local, uncommitted).
+  - Branch: `feature/FR-AI-02-srs-v02` (PR #77).
 

@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../enquiries/domain/enquiry.dart';
+import '../../enquiries/presentation/enquiries_page.dart';
 import '../../loyalty/points_configuration_page.dart';
 import '../../../app/session.dart';
 import '../../inventory/presentation/inventory_page.dart';
@@ -16,6 +20,7 @@ const adminSections = <(String, IconData)>[
   ('Points Configuration', Icons.stars_outlined),
   ('Voucher', Icons.local_offer_outlined),
   ('Reply Templates', Icons.quickreply_outlined),
+  ('Enquiries', Icons.question_answer_outlined),
   ('Activity Log', Icons.history),
 ];
 
@@ -27,12 +32,14 @@ class AdminPage extends StatelessWidget {
     required this.onSectionChanged,
     required this.showTabs,
     this.templates,
+    this.enquiries,
   });
 
   final int section;
   final ValueChanged<int> onSectionChanged;
   final bool showTabs;
   final TemplateBox? templates;
+  final EnquiryBox? enquiries;
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +116,15 @@ class AdminPage extends StatelessWidget {
       return ReplyTemplatesPage(
         templates: templates ?? TemplateBox(),
         canEdit: currentRole.value.isManager,
+      );
+    }
+    if (label == 'Enquiries') {
+      final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
+      return EnquiriesPage(
+        enquiries: enquiries ?? EnquiryBox(),
+        isManager: currentRole.value.isManager,
+        isStrictOwner: currentRole.value == Role.owner,
+        currentUserId: userId,
       );
     }
     if (label == 'Activity Log') {
