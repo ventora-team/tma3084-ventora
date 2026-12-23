@@ -86,7 +86,10 @@ class AdminPage extends StatelessWidget {
       child: Row(
         children: [
           for (var i = 0; i < adminSections.length; i++)
-            if (canOpenAdminSection(adminSections[i].$1, currentRole.value)) ...[
+            if (canOpenAdminSection(
+              adminSections[i].$1,
+              currentRole.value,
+            )) ...[
               ChoiceChip(
                 label: Text(adminSections[i].$1),
                 selected: i == section,
