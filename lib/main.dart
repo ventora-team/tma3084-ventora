@@ -6,6 +6,8 @@ import 'features/auth/presentation/login_screen.dart';
 import 'features/ai/data/ai_service.dart';
 import 'features/complaints/data/supabase_complaint_store.dart';
 import 'features/complaints/domain/complaint_box.dart';
+import 'features/enquiries/data/supabase_enquiry_store.dart';
+import 'features/enquiries/domain/enquiry.dart';
 import 'features/templates/data/supabase_template_store.dart';
 import 'features/templates/domain/reply_template.dart';
 import 'app/router.dart';
@@ -30,6 +32,7 @@ Future<void> main() async {
     MawarApp(
       complaints: ComplaintBox(store: SupabaseComplaintStore()),
       templates: TemplateBox(SupabaseTemplateStore()),
+      enquiries: EnquiryBox(SupabaseEnquiryStore()),
     ),
   );
 }
@@ -66,10 +69,16 @@ Future<void> signInWithUsername(String username, String password) async {
 }
 
 class MawarApp extends StatelessWidget {
-  const MawarApp({super.key, required this.complaints, this.templates});
+  const MawarApp({
+    super.key,
+    required this.complaints,
+    this.templates,
+    this.enquiries,
+  });
 
   final ComplaintBox complaints;
   final TemplateBox? templates;
+  final EnquiryBox? enquiries;
 
   @override
   Widget build(BuildContext context) {
@@ -89,6 +98,7 @@ class MawarApp extends StatelessWidget {
                 draftWithLanguage: draftWithSupabase,
                 complaints: complaints,
                 templates: templates,
+                enquiries: enquiries,
                 onAiApproved: logAiApproval,
                 onSignOut: () async {
                   complaints.clearLocal();
