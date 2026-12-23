@@ -48,9 +48,40 @@ void main() {
     });
   });
 
+  group('stripPhoneNumbers, stripNames, and stripSensitiveData', () {
+    test('redacts Malaysian mobile and landline phone numbers', () {
+      expect(
+        stripPhoneNumbers(
+          'Call +60 12-345 6789, 011-2233 4455, or 082-123456 please.',
+        ),
+        'Call [phone], [phone], or [phone] please.',
+      );
+    });
+
+    test('redacts self-introduced names without touching normal sentences', () {
+      expect(
+        stripNames('My name is Siti Aisyah. Nama saya Ahmad bin Ali.'),
+        'My name is [name]. Nama saya [name].',
+      );
+      const normal = 'I am looking for a 6 inch chocolate cake on Saturday.';
+      expect(stripNames(normal), normal);
+    });
+
+    test('stripSensitiveData removes names, phones, and amounts together', () {
+      expect(
+        stripSensitiveData(
+          'My name is Ali, phone 012-3456789, paid RM 50 deposit.',
+        ),
+        'My name is [name], phone [phone], paid [amount] deposit.',
+      );
+    });
+  });
+
   group('AiUnavailable and templates', () {
     test('exposes reason and specific user-facing message', () {
       const limit = AiUnavailable('daily_limit');
+      const timeout = AiUnavailable('timeout');
+      const unauth = AiUnavailable('unauthorized');
       const net = AiUnavailable('network');
       const status = AiUnavailable('status 502');
 
@@ -58,6 +89,14 @@ void main() {
       expect(
         limit.message,
         "Today's 100 AI drafts are used up. Use a template reply.",
+      );
+      expect(
+        timeout.message,
+        'AI took too long to reply. Use a template reply.',
+      );
+      expect(
+        unauth.message,
+        'Staff login required to use AI. Sign in again or use a template reply.',
       );
       expect(net.message, 'AI is unavailable. Use a template reply.');
       expect(status.message, 'AI is unavailable. Use a template reply.');

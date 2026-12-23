@@ -32,6 +32,26 @@ export function stripFinancialNumbers(text: string): string {
     );
 }
 
+// Malaysian phone numbers never go to Gemini (A3, NFR-AI-04).
+export function stripPhoneNumbers(text: string): string {
+  return text.replace(
+    /(?:\+?60[\s\-]?|0)(?:1\d[\s\-]?\d{3,4}[\s\-]?\d{4}|[3-9]\d?[\s\-]?\d{3,4}[\s\-]?\d{3,4})\b/g,
+    "[phone]",
+  );
+}
+
+// Self-introduced customer names never go to Gemini (A3, NFR-AI-04).
+export function stripNames(text: string): string {
+  return text.replace(
+    /\b([Mm]y name is|[Nn]ama saya|I am|I'm|i am|i'm|[Tt]his is)\s+([A-Z][a-z]+(?:\s+(?:bin|binti|a\/l|a\/p)\s+[A-Z][a-z]+|\s+[A-Z][a-z]+){0,2})/g,
+    "$1 [name]",
+  );
+}
+
+export function stripSensitiveData(text: string): string {
+  return stripFinancialNumbers(stripPhoneNumbers(stripNames(text)));
+}
+
 export function formatMenuContext(items: MenuEntry[]): string {
   if (items.length === 0) return "";
   const available: string[] = [];
@@ -131,10 +151,12 @@ export async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
   try {
-    if (!(await isActiveStaff(req))) return json({ error: "Staff login required" }, 401);
+    if (!(await isActiveStaff(req))) {
+      return json({ error: "Staff login required", reason: "unauthorized" }, 401);
+    }
   } catch (e) {
     console.error("staff check failed", e);
-    return json({ error: "Could not check login, try again" }, 503);
+    return json({ error: "Could not check login, try again", reason: "unavailable" }, 503);
   }
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return json({ error: "GEMINI_API_KEY is not set" }, 500);
@@ -147,16 +169,22 @@ export async function handler(req: Request): Promise<Response> {
   if (!underCap) return json({ error: "AI is unavailable, use a template reply", reason: "daily_limit" }, 502);
 
   let question = "Hi, do you have chocolate cake today?";
+  let language: "en" | "ms" = "en";
   const body = await req.json().catch(() => ({}));
   if (typeof body.question === "string" && body.question.trim()) {
-    question = stripFinancialNumbers(body.question.slice(0, 1000));
+    question = stripSensitiveData(body.question.slice(0, 1000));
   }
+  if (body.language === "ms") language = "ms";
 
   const dbMenu = await fetchMenuFromDb(req);
   const menu = dbMenu.length > 0 ? dbMenu : parseFallbackMenu(body.menu);
   const menuContext = formatMenuContext(menu);
+  const languageRule = language === "ms"
+    ? "Reply in polite Bahasa Melayu."
+    : "Reply in polite English.";
   const instruction = [
     "You draft short, polite replies for staff at Mawar Cake House, a halal cake shop. Staff check every reply before sending. Never invent prices or stock.",
+    languageRule,
     menuContext,
   ].filter(Boolean).join(" ");
 
@@ -176,18 +204,23 @@ export async function handler(req: Request): Promise<Response> {
     });
   } catch (e) {
     console.error("Gemini timeout or network error", e);
-    return json({ error: "AI is unavailable, use a template reply", status: 0 }, 502);
+    const isTimeout = e instanceof DOMException &&
+      (e.name === "TimeoutError" || e.name === "AbortError");
+    return json(
+      { error: "AI is unavailable, use a template reply", reason: isTimeout ? "timeout" : "unavailable", status: 0 },
+      502,
+    );
   }
   console.log("Gemini answered", res.status);
 
   if (!res.ok) {
     // Never pass Google's raw error back: it can echo request details.
     console.error("Gemini error", res.status, await res.text());
-    return json({ error: "AI is unavailable, use a template reply", status: res.status }, 502);
+    return json({ error: "AI is unavailable, use a template reply", reason: "unavailable", status: res.status }, 502);
   }
   const draft = extractText(await res.json());
   // Gemini can answer 200 with no text (for example a safety block): treat it like an outage.
-  if (!draft) return json({ error: "AI is unavailable, use a template reply", status: 200 }, 502);
+  if (!draft) return json({ error: "AI is unavailable, use a template reply", reason: "unavailable", status: 200 }, 502);
   return json({ question, draft });
 }
 

@@ -12,6 +12,9 @@ Recorded defects found and resolved during development and testing (G01 T03, Ven
 | DEF-004 | `main` CI APK build failed on Flutter 3.50 (AGP 9.1.0 / Gradle 9.3.1 too old) | Build / CI | High | Closed | Nasriq |
 | DEF-005 | `flutter analyze` failed on Flutter 3.50 due to `material.dart` deprecation and empty `lcov` glob | Build / CI | Medium | Closed | Nasriq |
 | DEF-006 | `complaints` `.insert().select()` failed staff `INSERT`-only RLS and PostgREST join had ambiguous FK | FR-AI-02 | High | Closed | Nasriq |
+| DEF-007 | Android release APK failed Supabase login (`INTERNET` permission missing) | FR-11 | High | Closed | Nasriq |
+| DEF-008 | `SUS-T01` contrast failures, missing password toggle tooltip, and `200%` text-scale overflows | NFR-SUS-01 | Medium | Closed | Nasriq |
+| DEF-009 | Landline phone numbers (e.g. `082-123456`) missed by initial mobile-only redaction regex | FR-AI-01 | Medium | Closed | Nasriq |
 
 ---
 
@@ -177,3 +180,23 @@ Recorded defects found and resolved during development and testing (G01 T03, Ven
 - **Date fixed:** 8 Dec 2026
 - **Fix / Resolution Notes:** Added `kOnPink` (`5.46:1`) and `#6B5F5B` (`5.38:1`), `Show password`/`Hide password` tooltip, and responsive wrapping/scrolling across primary flows with `test/features/accessibility_test.dart`.
 - **Retest Result:** Pass (PR #46 merged `c78be7f`; `0/0/0` in `accessibility_test.dart`)
+
+## DEF-009
+- **Title / Summary:** Malaysian landline numbers (e.g. `082-123456`) missed by initial phone redaction regex
+- **Reported by:** Nasriq (`@Boci0`)
+- **Date reported:** 22 Dec 2026
+- **Related FR-ID:** FR-AI-01 (NFR-AI-04)
+- **Related Test ID:** TC-NAS-07, TC-NAS-08
+- **GitHub Issue:** #11 (PR #66)
+- **Steps to Reproduce:**
+  1. Pass a customer message containing a Malaysian landline such as `082-123456` into `stripPhoneNumbers()`.
+- **Expected Result:** Phone number is replaced with `[phone]` before reaching Gemini.
+- **Actual Result:** Mobile-only regex skipped regional landline prefixes (`03` to `09`).
+- **Defect Environment:** `lib/features/ai/data/ai_service.dart` and `supabase/functions/ai-reply-draft/index.ts`
+- **Severity:** Medium
+- **Priority:** High
+- **Status:** Closed
+- **Assigned to:** Nasriq
+- **Date fixed:** 22 Dec 2026
+- **Fix / Resolution Notes:** Expanded `_phonePattern` (Dart) and `stripPhoneNumbers` (TypeScript) to match both mobile (`1\d`) and landline (`[3-9]\d?`) numbers with optional `+60` prefix.
+- **Retest Result:** Pass (PR #66 merged `eefc309`; TC-NAS-07 16/16 and TC-NAS-08 10/10)

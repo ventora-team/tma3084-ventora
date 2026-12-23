@@ -22,19 +22,21 @@ Team: Ventora (G01 T03), UNIMAS TMA3084
 - View menu items and update stock or availability.
 - *(Update with final availability toggle and QR menu notes after M3 feature freeze.)*
 
-### 2.3 Reply Tab: AI Reply Assistant (FR-AI-01)
+### 2.3 Reply Tab: AI Reply Assistant (FR-AI-01, FR-20)
 Use this tab to draft replies to customer WhatsApp or Instagram messages:
 1. Paste the customer's message into **Customer's message**.
-2. Tap **Draft reply**.
-   - The app sends the question (with currency amounts, deposits, and balances removed) and current menu availability (no prices) to the server.
+2. Choose **English** or **Malay** reply language.
+3. Tap **Draft reply**.
+   - The app sends the question (with currency amounts, deposits, balances, Malaysian phone numbers, and self-introduced customer names removed) and current menu availability (no prices) to the server.
    - Sold-out items are marked unavailable so the AI does not offer them.
-3. Read and edit the text under **Draft: check and edit before sending**. Nothing is ever sent automatically.
-4. Tap **Approve and copy** to copy the reply to your clipboard and log the approval. Paste it into WhatsApp or Instagram.
+4. Read and edit the text under **Draft: check and edit before sending**. Nothing is ever sent automatically.
+5. Tap **Approve and copy** to copy the reply to your clipboard and log the approval. Paste it into WhatsApp or Instagram.
 
 #### When the AI is Unavailable or Daily Cap is Reached
 - The shop shares **100 AI drafts per day** (resets at midnight Malaysia time).
-- If the AI is offline, slow (> 10 seconds), or the 100-draft cap is reached, the app shows an error notice and **3 canned template replies**.
+- If the AI is offline, slow (> 10 seconds), unauthorized, or the 100-draft cap is reached, the app shows a specific notice and the **reply templates** (built-in fallback templates if the database is unreachable).
 - Tap any template card to load it into the reply editor, adjust if needed, and tap **Approve and copy**.
+- Tap **Browse reply templates** anytime to view templates by category (`Unassigned` by default). Owner and Admin accounts manage categories and templates under the **Admin** tab (**Reply Templates**); Staff accounts can view and use them only.
 
 ### 2.4 Flagging Complaints (FR-AI-02)
 - Messages with complaint words (English or Malay, such as *spoiled*, *refund*, *late*, *rosak*, *basi*, *aduan*) are automatically sent to the owner's **Complaints** tab with **no AI reply**.

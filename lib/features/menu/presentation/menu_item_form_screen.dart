@@ -71,31 +71,42 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
     });
   }
 
-  void _save() {
+  Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Enter a name.')));
       return;
     }
+    final priceText = _price.text.trim();
+    final priceSen = priceText.isEmpty ? null : parsePriceSen(priceText);
+    if (priceText.isNotEmpty && priceSen == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Enter a valid price.')));
+      return;
+    }
     // TODO(OI-xx): which fields are required is not confirmed with the client.
     final item =
         widget.item ??
-        MenuItem(
-          id: _repo.nextId(),
-          name: name,
-          category: _category,
-          unit: _unit,
-        );
+        MenuItem(id: '', name: name, category: _category, unit: _unit);
     item
       ..name = name
       ..category = _category
       ..description = _description.text.trim()
       ..unit = _unit
       ..stock = int.tryParse(_stock.text.trim())
-      ..price = double.tryParse(_price.text.trim())
+      ..priceSen = priceSen
       ..removeBy = _removeBy;
-    _repo.save(item);
+    try {
+      await _repo.save(item);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save. Try again.')),
+      );
+      return;
+    }
+    if (!mounted) return;
     Navigator.of(context).pop(true);
   }
 
