@@ -10,6 +10,9 @@ extension RoleChecks on Role {
 
 final ValueNotifier<Role> currentRole = ValueNotifier<Role>(Role.staff);
 
+/// True while the signed-in account must choose a new password (SRS FR-11).
+final ValueNotifier<bool> mustChangePassword = ValueNotifier<bool>(false);
+
 /// Maps the role stored in the profiles table to the app's role.
 Role roleFromProfile(Object? value) => switch (value) {
   'owner' => Role.owner,

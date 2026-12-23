@@ -420,8 +420,6 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Open: `total_sen` in the function result holds the pre-SST amount; not yet checked against the Dart code.
 - **Verification & GitHub PR Link:** Local checks passed: cash order (SST 60, grand total 1060, deposit 318, balance 742 sen), DuitNow payment `pending_verification`, walk-in with no name and no pickup time accepted, future pickup without a phone rejected, history rows written, app role cannot delete history. Reviewer: pending. PR: [#67](https://github.com/ventora-team/tma3084-ventora/pull/67) (draft)
 
----
-
 ## AI-022
 
 - **Date:** 23 Dec 2026
@@ -438,4 +436,20 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `flutter analyze --no-pub`: no issues found.
   - `flutter test --no-pub test/features/enquiries/enquiry_test.dart`: 6/6 passed.
   - Issue: #68. Branch: `feature/FR-17-enquiries` (local, uncommitted).
+
+---
+
+## AI-023
+
+- **Date:** 23 Dec 2026
+- **Owner:** Adam Zackery bin Mohammad (Team Leader)
+- **Target Feature / Module:** Accounts and roles (FR-11), app side: `lib/features/auth/presentation/change_password_screen.dart`, `lib/main.dart`, `lib/app/session.dart`, `lib/features/admin/presentation/staff_roles_page.dart`
+- **AI Tool & Model Used:** Claude Code, Claude Haiku 5.5
+- **Specification / Prompt Provided:** Add the change-password screen shown after sign-in when `must_change_password` is set, and limit the staff password reset form to the owner. Read the existing reset form first, so nothing is duplicated.
+- **AI Output Summary:** New change-password screen (minimum 8 characters, match check, calls `clear_must_change_password` after the update). Sign-in reads the flag from `profiles`. The reset form on the staff page is shown to the owner only.
+- **Human Refinement & Debugging:**
+  - The reset form already existed on the staff page. The plan was changed to only hide it from admins, instead of adding a new one.
+  - Open: at sign-in the home page can show for a moment before the flag is read. Needs a loading gate.
+  - Open: `loadRoleForSession` now selects `must_change_password`. Until migration `20261223110000` is live, this column does not exist and sign-in will fail. Do not merge this branch before the migration is applied.
+- **Verification & GitHub PR Link:** Not yet run. Needs `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub test/features/auth/change_password_test.dart` on the Windows machine. Reviewer: pending. PR: pending.
 

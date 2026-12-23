@@ -252,8 +252,11 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
                 children: [
                   _directoryCard(),
                   const SizedBox(height: 16),
-                  _resetCard(),
-                  const SizedBox(height: 16),
+                  // Only the owner can reset passwords (admin-reset-password refuses others).
+                  if (widget.isOwner) ...[
+                    _resetCard(),
+                    const SizedBox(height: 16),
+                  ],
                   _registerCard(),
                 ],
               ),
