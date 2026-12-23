@@ -39,3 +39,7 @@ AGENTS.md
 CONTEXT.md
 .claude/
 supabase/.temp/
+
+# Local-only exports and crash logs (never commit)
+live_schema_*.sql
+hs_err_pid*.log
