@@ -99,11 +99,10 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
       ..removeBy = _removeBy;
     try {
       await _repo.save(item);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save. Try again.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not save: $e')));
       return;
     }
     if (!mounted) return;
