@@ -12,7 +12,10 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(
       MaterialApp(
-        home: MenuItemFormScreen(item: item, categoryStore: MemoryCategoryStore()),
+        home: MenuItemFormScreen(
+          item: item,
+          categoryStore: MemoryCategoryStore(),
+        ),
       ),
     );
     await t.pumpAndSettle();
