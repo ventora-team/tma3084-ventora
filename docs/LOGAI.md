@@ -493,3 +493,16 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `flutter test --no-pub test/features/complaints/complaint_box_test.dart test/widget_test.dart test/features/accessibility_test.dart`: 21 passed, 1 skipped.
   - Branch: `feature/FR-AI-02-srs-v02` (PR #77).
 
+
+## AI-026
+
+- **Feature:** FR-21 v1 in-app staff alerts (owner: Adam).
+- **AI Output Summary:** Migration `20261223160000_staff_alerts_fr21.sql` adding read-only `staff_alerts()` (security definer, staff only) that returns low stock (active stock above 0 and at or below 3), expiring batches (within 3 days), expired batches with stock, and Ready orders not collected for more than 24 hours. Dart: `StaffAlert` and `AlertKind` in `lib/features/notifications/domain/alert.dart`; `AlertStore` and `SupabaseAlertStore` (RPC call) in `lib/features/notifications/data/supabase_alert_store.dart`; `AlertsPage` in `lib/features/notifications/presentation/alerts_page.dart`; bell in the mobile app bar and an Alerts entry in the wide sidebar in `lib/app/router.dart`; widget and unit tests in `test/features/notifications/alerts_test.dart`.
+- **Human Refinement & Debugging:**
+  - Alerts are read-only: the function never changes stock, batches or orders.
+  - Ready time comes from the latest `order_history` row with `to_status = 'ready'`, falling back to `orders.created_at`.
+  - The thresholds (3 units, 3 days) match the placeholders in the app (`kLowStockLevel`, `kExpiringWithinDays`) and are still pending OI-2.
+  - The app's inventory page still uses in-memory stock until FR-07 backend work lands, so its badges and these alerts can disagree until then.
+  - Not applied to live Supabase. Needs review and approval first.
+- **Verification & GitHub PR Link:**
+  - Not yet run: `supabase db reset`, `dart format`, `flutter analyze`, `flutter test`. These must be run locally on Windows before the PR is opened.
