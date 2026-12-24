@@ -22,7 +22,7 @@ class _HalalLogoScreenState extends State<HalalLogoScreen> {
   bool _busy = false;
 
   Future<void> _choose() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['png', 'jpg', 'jpeg'],
       withData: true,
