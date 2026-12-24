@@ -147,7 +147,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
     if (time == null || !mounted) return;
     setState(() {
-      _pickup = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _pickup = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
     });
   }
 
@@ -183,9 +189,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save the order: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not save the order: $e')));
     }
   }
 
@@ -206,7 +212,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           TextField(
             controller: _customer,
             decoration: InputDecoration(
-              labelText: _isWalkIn ? 'Customer name (optional)' : 'Customer name',
+              labelText: _isWalkIn
+                  ? 'Customer name (optional)'
+                  : 'Customer name',
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -271,10 +279,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  _sumRow(
-                    'Estimated total',
-                    _lines.isEmpty ? null : t,
-                  ),
+                  _sumRow('Estimated total', _lines.isEmpty ? null : t),
                   _sumRow('Deposit (30%)', _lines.isEmpty ? null : deposit),
                   _sumRow('Balance', _lines.isEmpty ? null : balance),
                   const Padding(
