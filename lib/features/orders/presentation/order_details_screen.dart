@@ -143,8 +143,14 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                   initialValue: mode,
                   decoration: const InputDecoration(labelText: 'Payment'),
                   items: const [
-                    DropdownMenuItem(value: 'deposit', child: Text('Deposit 30%')),
-                    DropdownMenuItem(value: 'full', child: Text('Pay the rest / in full')),
+                    DropdownMenuItem(
+                      value: 'deposit',
+                      child: Text('Deposit 30%'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'full',
+                      child: Text('Pay the rest / in full'),
+                    ),
                   ],
                   onChanged: (v) => setDialog(() => mode = v ?? mode),
                 ),
@@ -159,9 +165,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                   onChanged: (v) => setDialog(() => method = v ?? method),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Non-cash payments wait for staff to verify them.',
-                ),
+                const Text('Non-cash payments wait for staff to verify them.'),
               ],
             ),
             actions: [
