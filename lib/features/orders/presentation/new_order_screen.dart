@@ -128,7 +128,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
     if (time == null || !mounted) return;
     setState(() {
-      _pickup = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _pickup = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
     });
   }
 
@@ -163,9 +169,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save the order: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not save the order: $e')));
     }
   }
 
@@ -225,8 +231,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           else if (_products.isEmpty)
             const Text('No products with a price yet.')
           else ...[
-            for (var i = 0; i < _lines.length; i++)
-              _lineRow(i, _lines[i]),
+            for (var i = 0; i < _lines.length; i++) _lineRow(i, _lines[i]),
             OutlinedButton.icon(
               onPressed: _addLine,
               icon: const Icon(Icons.add),
