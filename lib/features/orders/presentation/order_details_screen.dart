@@ -193,7 +193,12 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         method: choice.method,
       );
       if (!mounted) return;
-      setState(() => _busy = false);
+      // The first payment moves the order to Confirmed in the database, so
+      // the screen must follow it, or the next step would be rejected.
+      setState(() {
+        if (o.status == OrderStatus.received) o.status = OrderStatus.depositPaid;
+        _busy = false;
+      });
       _show('Payment recorded.');
     } catch (e) {
       if (!mounted) return;
