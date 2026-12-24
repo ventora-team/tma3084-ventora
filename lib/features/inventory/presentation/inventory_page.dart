@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../menu/data/menu_repository.dart';
+import '../data/batch_store.dart';
 import '../domain/inventory_repository.dart';
 
 String _date(DateTime d) => '${d.day}/${d.month}/${d.year}';
@@ -25,7 +26,10 @@ class InventoryPage extends StatefulWidget {
 }
 
 class _InventoryPageState extends State<InventoryPage> {
-  late final _repo = InventoryRepository(MenuRepository());
+  late final _repo = InventoryRepository(
+    MenuRepository(),
+    SupabaseBatchStore(),
+  );
   _Filter _filter = _Filter.all;
   List<MenuItem> _items = const [];
   bool _loadFailed = false;
@@ -39,6 +43,7 @@ class _InventoryPageState extends State<InventoryPage> {
   Future<void> _load() async {
     try {
       final items = await _repo.fetchProducts();
+      await _repo.load();
       if (!mounted) return;
       setState(() => _items = items);
     } catch (_) {

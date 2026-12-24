@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mawar_cake_house/features/inventory/data/batch_store.dart';
 import 'package:mawar_cake_house/features/inventory/domain/inventory_repository.dart';
 import 'package:mawar_cake_house/features/menu/data/menu_repository.dart';
 
@@ -9,9 +10,14 @@ class _StubStore implements MenuStore {
 }
 
 void main() {
-  final repo = InventoryRepository(MenuRepository(_StubStore()));
+  final repo = InventoryRepository(
+    MenuRepository(_StubStore()),
+    MemoryBatchStore(),
+  );
   final today = InventoryRepository.today();
   DateTime days(int n) => today.add(Duration(days: n));
+
+  setUpAll(() => repo.load());
 
   test(
     'stateOf: a past replace-by date is expired, zero stock is sold out',
