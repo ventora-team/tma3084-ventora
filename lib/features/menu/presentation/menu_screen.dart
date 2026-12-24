@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/category_store.dart';
 import '../data/menu_repository.dart';
 import '../domain/category_repository.dart';
 import 'manage_categories_dialog.dart';
@@ -16,11 +17,21 @@ class _MenuScreenState extends State<MenuScreen> {
   // TODO(OI-xx): design shows a "+Add" chip beside the categories. Meaning not confirmed.
   final _repo = MenuRepository();
   // Declared after _repo, which it uses.
-  late final _categoryRepo = CategoryRepository(menu: _repo);
-  late Future<List<MenuItem>> _items = _repo.fetchItems();
+  late final _categoryRepo = CategoryRepository(
+    menu: _repo,
+    store: SupabaseCategoryStore(),
+  );
+  late Future<List<MenuItem>> _items = _load();
   String _filter = 'All';
 
-  void _reload() => setState(() => _items = _repo.fetchItems());
+  // Categories load first, so the filter chips and the item form have them.
+  Future<List<MenuItem>> _load() async {
+    await _categoryRepo.load();
+    if (mounted) setState(() {});
+    return _repo.fetchItems();
+  }
+
+  void _reload() => setState(() => _items = _load());
 
   Future<void> _setAvailable(MenuItem item, bool value) async {
     setState(() => item.available = value);
@@ -48,7 +59,7 @@ class _MenuScreenState extends State<MenuScreen> {
     // The category list and the items' categories may have changed.
     setState(() {
       if (!_categoryRepo.categories.contains(_filter)) _filter = 'All';
-      _items = _repo.fetchItems();
+      _items = _load();
     });
   }
 
