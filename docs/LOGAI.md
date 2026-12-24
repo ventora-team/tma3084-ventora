@@ -493,3 +493,18 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `flutter test --no-pub test/features/complaints/complaint_box_test.dart test/widget_test.dart test/features/accessibility_test.dart`: 21 passed, 1 skipped.
   - Branch: `feature/FR-AI-02-srs-v02` (PR #77).
 
+
+## AI-026
+
+- **Feature:** FR-21 in-app notifications (SRS v1.0 section 3.2, SDS 5.7). Owner: Adam.
+- **AI Output Summary:** Migration `20261224100000_notifications_fr21.sql`: `notifications` table (RLS: active staff read; open alerts have `resolved_at` null); `refresh_alerts()` (security definer, not callable by clients) run every 15 minutes by pg_cron, which opens, updates or resolves low stock (only for products with `low_stock_level` set), expiring batches (replace-by after today and within 3 days) and Ready orders not collected for 24 hours; trigger `enquiries_notify_reassigned` writes one alert when a deactivated staff member's enquiry becomes unassigned. Dart: `AlertKind` and `StaffAlert` in `lib/features/notifications/domain/alert.dart`; `SupabaseAlertStore` reads the table in `lib/features/notifications/data/supabase_alert_store.dart`; `AlertsPage` in `lib/features/notifications/presentation/alerts_page.dart` polls every 5 minutes and on resume; bell in the mobile app bar and sidebar entry in `lib/app/router.dart`; tests in `test/features/notifications/alerts_test.dart`.
+- **Human Refinement & Debugging:**
+  - Expired batches are not alerted: SRS v1.0 lists only expiring batches. Assumed, since the owner did not answer the question.
+  - Points reservation alert (pending 7 days) is not included. FR-09 reservation rows do not exist yet.
+  - Enquiry alert says "now unassigned": the FR-17 trigger unassigns rather than reassigning to another staff member.
+  - Zero stock is not alerted (SRS: Out of Stock).
+  - A product with no `low_stock_level` gets no low-stock alert. The old fallback of 3 was removed because SRS 3.2 FR-06 sets the threshold per product.
+  - The `points_reservation_pending` kind exists so FR-09 can write it. No rule writes it yet.
+  - Not applied to live Supabase. Needs review and approval first.
+- **Verification & GitHub PR Link:**
+  - Not yet run locally: `supabase db reset`, `dart format`, `flutter analyze`, `flutter test`.

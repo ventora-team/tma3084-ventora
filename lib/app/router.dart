@@ -13,6 +13,7 @@ import '../features/menu/presentation/menu_screen.dart';
 import '../features/orders/presentation/order_list_screen.dart';
 import '../features/ai/presentation/reply_page.dart';
 import '../features/complaints/presentation/complaints_page.dart';
+import '../features/notifications/presentation/alerts_page.dart';
 
 /// At this width and above, the left sidebar replaces the bottom bar.
 const _wideBreakpoint = 900.0;
@@ -232,6 +233,13 @@ class _HomePageState extends State<HomePage> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 actions: [
+                  IconButton(
+                    tooltip: 'Notifications',
+                    icon: const Icon(Icons.notifications_outlined),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AlertsPage()),
+                    ),
+                  ),
                   if (widget.onSignOut != null)
                     IconButton(
                       tooltip: 'Sign out',
@@ -338,6 +346,12 @@ class _WideSidebar extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.notifications_outlined),
+            title: const Text('Notifications'),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const AlertsPage())),
           ),
           if (onSignOut != null)
             ListTile(
