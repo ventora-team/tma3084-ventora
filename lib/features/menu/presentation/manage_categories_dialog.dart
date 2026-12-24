@@ -53,6 +53,7 @@ class _ManageCategoriesDialogState extends State<_ManageCategoriesDialog> {
 
   void _move(int oldIndex, int newIndex) {
     widget.repo.moveCategory(oldIndex, newIndex);
+    widget.repo.saveOrder();
     setState(() => _error = null);
   }
 

@@ -8,21 +8,45 @@ class CategoryException implements Exception {
   String toString() => message;
 }
 
+/// Stores menu categories (FR-06). See data/category_store.dart.
+abstract class CategoryStore {
+  /// Category names in chip order.
+  Future<List<String>> fetchNames();
+
+  /// Adds a category at the end of the list.
+  Future<void> add(String name, int sortOrder);
+
+  /// Removes the category and moves its products to Unassigned.
+  Future<void> remove(String name);
+
+  /// Saves the chip order, first name first.
+  Future<void> saveOrder(List<String> names);
+}
+
 /// Menu categories for the filter chips and the item form.
 /// Unassigned is always last and can't be renamed, removed or reordered.
 /// Items move there when their category is removed.
-/// In-memory for now, like UnitRepository.
+/// Call [load] before reading; changes are saved through the store first.
 class CategoryRepository {
-  CategoryRepository({required this.menu});
+  CategoryRepository({required this.menu, required CategoryStore store})
+    : _store = store;
 
   final MenuRepository menu;
+  final CategoryStore _store;
 
-  // Static so every screen shares one list.
-  static final List<String> _categories = List.of(kMenuCategories);
+  final List<String> _categories = [];
 
   static const _reserved = {'all', 'unassigned'};
   static const _maxLength = 50;
   static final _namePattern = RegExp(r'^[A-Za-z][A-Za-z ]*$');
+
+  /// Loads the category names from the store.
+  Future<void> load() async {
+    final names = await _store.fetchNames();
+    _categories
+      ..clear()
+      ..addAll(names);
+  }
 
   /// Categories the owner can add, remove and reorder, in chip order.
   List<String> get managed => List.unmodifiable(_categories);
@@ -52,6 +76,7 @@ class CategoryRepository {
     if (_categories.any((c) => c.toLowerCase() == lower)) {
       throw CategoryException('"$name" is already in the list.');
     }
+    await _store.add(name, _categories.length);
     _categories.add(name);
   }
 
@@ -61,14 +86,20 @@ class CategoryRepository {
     if (!_categories.contains(name)) {
       throw CategoryException('"$name" is not in the list.');
     }
+    await _store.remove(name);
+    // Keeps the items already loaded on this screen in step with the database.
     await menu.moveItemsToCategory(name, kUnassignedCategory);
     _categories.remove(name);
   }
 
   /// Called by ReorderableListView's onReorderItem, which has already
   /// adjusted newIndex for the removed item, so no adjustment is needed here.
+  /// Call [saveOrder] afterwards to keep the new order.
   void moveCategory(int oldIndex, int newIndex) {
     final item = _categories.removeAt(oldIndex);
     _categories.insert(newIndex, item);
   }
+
+  /// Saves the current chip order.
+  Future<void> saveOrder() => _store.saveOrder(List.of(_categories));
 }

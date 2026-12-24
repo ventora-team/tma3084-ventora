@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../inventory/domain/unit_repository.dart';
 import '../../inventory/presentation/manage_units_dialog.dart';
+import '../data/category_store.dart';
 import '../data/menu_repository.dart';
 import '../domain/category_repository.dart';
 
@@ -20,7 +21,10 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   final _repo = MenuRepository();
   late final _unitRepo = UnitRepository(isInUse: _repo.isUnitInUse);
   // Must be declared before _category, which reads it.
-  late final _categoryRepo = CategoryRepository(menu: _repo);
+  late final _categoryRepo = CategoryRepository(
+    menu: _repo,
+    store: SupabaseCategoryStore(),
+  );
   late final _name = TextEditingController(text: widget.item?.name ?? '');
   late final _description = TextEditingController(
     text: widget.item?.description ?? '',
@@ -31,8 +35,8 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   late final _price = TextEditingController(
     text: widget.item?.price?.toStringAsFixed(2) ?? '',
   );
-  late String _category =
-      widget.item?.category ?? _categoryRepo.categories.first;
+  // Until the categories load, a new item shows Unassigned; see _loadCategories.
+  late String _category = widget.item?.category ?? kUnassignedCategory;
   late String _unit = widget.item?.unit ?? defaultUnitFor(_category);
   late DateTime? _removeBy = widget.item?.removeBy;
 
@@ -41,6 +45,23 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
 
   // True when editing an existing item and its unit has been changed.
   bool get _unitChanged => widget.item != null && _unit != widget.item!.unit;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    await _categoryRepo.load();
+    if (!mounted) return;
+    setState(() {
+      if (widget.item == null) {
+        _category = _categoryRepo.categories.first;
+        if (!_unitChosenByUser) _unit = defaultUnitFor(_category);
+      }
+    });
+  }
 
   @override
   void dispose() {

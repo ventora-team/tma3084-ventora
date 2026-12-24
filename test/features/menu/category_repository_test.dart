@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mawar_cake_house/features/menu/data/category_store.dart';
 import 'package:mawar_cake_house/features/menu/data/menu_repository.dart';
 import 'package:mawar_cake_house/features/menu/domain/category_repository.dart';
 
@@ -12,13 +13,12 @@ class _StubStore implements MenuStore {
 void main() {
   late CategoryRepository repo;
 
-  setUp(() => repo = CategoryRepository(menu: MenuRepository(_StubStore())));
-
-  // Categories are shared (static); remove anything a test added.
-  tearDown(() async {
-    for (final c in repo.managed.toList()) {
-      if (!kMenuCategories.contains(c)) await repo.removeCategory(c);
-    }
+  setUp(() async {
+    repo = CategoryRepository(
+      menu: MenuRepository(_StubStore()),
+      store: MemoryCategoryStore(),
+    );
+    await repo.load();
   });
 
   test('categories end with Unassigned; managed does not include it', () {
