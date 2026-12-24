@@ -215,9 +215,7 @@ class _MenuCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Row(
-              children: [
-                Expanded(child: _InfoBox(label: 'PRICE: $price')),
-              ],
+              children: [Expanded(child: _InfoBox(label: 'PRICE: $price'))],
             ),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
