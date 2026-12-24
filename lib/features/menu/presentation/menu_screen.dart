@@ -107,11 +107,12 @@ class _MenuScreenState extends State<MenuScreen> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Manage categories',
-                icon: const Icon(Icons.tune),
-                onPressed: _manageCategories,
-              ),
+              if (currentRole.value.isManager)
+                IconButton(
+                  tooltip: 'Manage categories',
+                  icon: const Icon(Icons.tune),
+                  onPressed: _manageCategories,
+                ),
             ],
           ),
         ),
