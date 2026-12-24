@@ -35,8 +35,7 @@ class ShopLogoStore {
   }) async {
     final ext = extension.toLowerCase() == 'png' ? 'png' : 'jpg';
     final contentType = ext == 'png' ? 'image/png' : 'image/jpeg';
-    final path =
-        'halal-logo-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final path = 'halal-logo-${DateTime.now().millisecondsSinceEpoch}.$ext';
 
     await _supabase.storage
         .from(_bucket)
