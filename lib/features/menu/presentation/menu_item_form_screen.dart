@@ -6,8 +6,8 @@ import '../data/category_store.dart';
 import '../data/menu_repository.dart';
 import '../domain/category_repository.dart';
 
-// Matches the phone edit screen: Name, Category, Description, Unit, Stock,
-// Remove by, Price, Save Changes.
+// Matches the phone edit screen: Name, Category, Description, Unit,
+// Remove by, Price, Save Changes. Stock comes from batches (Inventory), not here.
 class MenuItemFormScreen extends StatefulWidget {
   const MenuItemFormScreen({super.key, this.item, this.categoryStore});
 
@@ -31,9 +31,6 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   late final _name = TextEditingController(text: widget.item?.name ?? '');
   late final _description = TextEditingController(
     text: widget.item?.description ?? '',
-  );
-  late final _stock = TextEditingController(
-    text: widget.item?.stock?.toString() ?? '',
   );
   late final _price = TextEditingController(
     text: widget.item?.price?.toStringAsFixed(2) ?? '',
@@ -70,7 +67,6 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   void dispose() {
     _name.dispose();
     _description.dispose();
-    _stock.dispose();
     _price.dispose();
     super.dispose();
   }
@@ -118,7 +114,6 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
       ..category = _category
       ..description = _description.text.trim()
       ..unit = _unit
-      ..stock = int.tryParse(_stock.text.trim())
       ..priceSen = priceSen
       ..removeBy = _removeBy;
     try {
@@ -176,7 +171,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
             initialValue: _unit,
             decoration: InputDecoration(
               labelText: 'Unit',
-              helperText: _unitChanged && (widget.item?.stock ?? 0) > 0
+              helperText: _unitChanged
                   ? 'Changing the unit does not convert existing stock.'
                   : null,
             ),
@@ -196,11 +191,6 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
               icon: const Icon(Icons.tune),
               label: const Text('Manage units'),
             ),
-          ),
-          TextField(
-            controller: _stock,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: 'Stock', suffixText: _unit),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(

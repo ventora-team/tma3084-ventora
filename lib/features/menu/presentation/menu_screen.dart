@@ -175,7 +175,6 @@ class _MenuCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final stock = item.stock?.toString() ?? '-';
     final price = item.price?.toStringAsFixed(2) ?? '-';
     return Card(
       child: Padding(
@@ -217,8 +216,6 @@ class _MenuCard extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                Expanded(child: _InfoBox(label: 'STOCK: $stock')),
-                const SizedBox(width: 8),
                 Expanded(child: _InfoBox(label: 'PRICE: $price')),
               ],
             ),
