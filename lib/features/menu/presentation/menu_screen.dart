@@ -7,7 +7,10 @@ import 'manage_categories_dialog.dart';
 import 'menu_item_form_screen.dart';
 
 class MenuScreen extends StatefulWidget {
-  const MenuScreen({super.key});
+  const MenuScreen({super.key, this.categoryStore});
+
+  /// Optional, for tests. Defaults to the Supabase-backed store.
+  final CategoryStore? categoryStore;
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -19,7 +22,7 @@ class _MenuScreenState extends State<MenuScreen> {
   // Declared after _repo, which it uses.
   late final _categoryRepo = CategoryRepository(
     menu: _repo,
-    store: SupabaseCategoryStore(),
+    store: widget.categoryStore ?? SupabaseCategoryStore(),
   );
   late Future<List<MenuItem>> _items = _load();
   String _filter = 'All';

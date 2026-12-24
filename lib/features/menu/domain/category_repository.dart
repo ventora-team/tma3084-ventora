@@ -28,11 +28,10 @@ abstract class CategoryStore {
 /// Items move there when their category is removed.
 /// Call [load] before reading; changes are saved through the store first.
 class CategoryRepository {
-  CategoryRepository({required this.menu, required CategoryStore store})
-    : _store = store;
+  CategoryRepository({required this.menu, required this.store});
 
   final MenuRepository menu;
-  final CategoryStore _store;
+  final CategoryStore store;
 
   final List<String> _categories = [];
 
@@ -42,7 +41,7 @@ class CategoryRepository {
 
   /// Loads the category names from the store.
   Future<void> load() async {
-    final names = await _store.fetchNames();
+    final names = await store.fetchNames();
     _categories
       ..clear()
       ..addAll(names);
@@ -76,7 +75,7 @@ class CategoryRepository {
     if (_categories.any((c) => c.toLowerCase() == lower)) {
       throw CategoryException('"$name" is already in the list.');
     }
-    await _store.add(name, _categories.length);
+    await store.add(name, _categories.length);
     _categories.add(name);
   }
 
@@ -86,7 +85,7 @@ class CategoryRepository {
     if (!_categories.contains(name)) {
       throw CategoryException('"$name" is not in the list.');
     }
-    await _store.remove(name);
+    await store.remove(name);
     // Keeps the items already loaded on this screen in step with the database.
     await menu.moveItemsToCategory(name, kUnassignedCategory);
     _categories.remove(name);
@@ -101,5 +100,5 @@ class CategoryRepository {
   }
 
   /// Saves the current chip order.
-  Future<void> saveOrder() => _store.saveOrder(List.of(_categories));
+  Future<void> saveOrder() => store.saveOrder(List.of(_categories));
 }

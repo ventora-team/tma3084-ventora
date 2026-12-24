@@ -9,9 +9,12 @@ import '../domain/category_repository.dart';
 // Matches the phone edit screen: Name, Category, Description, Unit, Stock,
 // Remove by, Price, Save Changes.
 class MenuItemFormScreen extends StatefulWidget {
-  const MenuItemFormScreen({super.key, this.item});
+  const MenuItemFormScreen({super.key, this.item, this.categoryStore});
 
   final MenuItem? item;
+
+  /// Optional, for tests. Defaults to the Supabase-backed store.
+  final CategoryStore? categoryStore;
 
   @override
   State<MenuItemFormScreen> createState() => _MenuItemFormScreenState();
@@ -23,7 +26,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   // Must be declared before _category, which reads it.
   late final _categoryRepo = CategoryRepository(
     menu: _repo,
-    store: SupabaseCategoryStore(),
+    store: widget.categoryStore ?? SupabaseCategoryStore(),
   );
   late final _name = TextEditingController(text: widget.item?.name ?? '');
   late final _description = TextEditingController(
