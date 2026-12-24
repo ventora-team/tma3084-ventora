@@ -14,6 +14,8 @@ Order _unsavedOrder() => Order(
 
 void main() {
   testWidgets('Cancel order needs a database order', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(
       MaterialApp(home: OrderDetailsScreen(order: _unsavedOrder())),
     );
@@ -29,6 +31,8 @@ void main() {
   });
 
   testWidgets('Record payment needs a database order', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(
       MaterialApp(home: OrderDetailsScreen(order: _unsavedOrder())),
     );
