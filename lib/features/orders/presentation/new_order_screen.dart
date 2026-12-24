@@ -280,8 +280,12 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               child: Column(
                 children: [
                   _sumRow('Estimated total', _lines.isEmpty ? null : t),
-                  _sumRow('Deposit (30%)', _lines.isEmpty ? null : deposit),
-                  _sumRow('Balance', _lines.isEmpty ? null : balance),
+                  if (_pickupAfterToday)
+                    _sumRow('Deposit (30%)', _lines.isEmpty ? null : deposit),
+                  _sumRow(
+                    _pickupAfterToday ? 'Balance' : 'To pay in full',
+                    _lines.isEmpty ? null : (_pickupAfterToday ? balance : t),
+                  ),
                   const Padding(
                     padding: EdgeInsets.only(top: 4),
                     child: Text(
