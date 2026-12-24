@@ -212,7 +212,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     if (mode != 'none') {
       try {
         await _store.recordPayment(
-          orderId: orderId!,
+          orderId: orderId,
           mode: mode,
           method: _payMethod,
         );
