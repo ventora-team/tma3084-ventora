@@ -18,7 +18,8 @@ begin
   end if;
 
   return query
-  -- Low stock: active stock per product is above 0 and at or below 3 (kLowStockLevel).
+  -- Low stock: active stock is above 0 and at or below the product's low_stock_level
+  -- (FR-06, FR-07). Falls back to 3 (kLowStockLevel) if the product has none set.
   select
     'low_stock'::text,
     p.name || ' is low on stock',
@@ -30,11 +31,11 @@ begin
     group by b.product_id
   ) s
   join public.products p on p.id = s.product_id
-  where s.total > 0 and s.total <= 3
+  where s.total > 0 and s.total <= coalesce(p.low_stock_level, 3)
 
   union all
 
-  -- Expiring within 3 days (kExpiringWithinDays), with stock still recorded.
+  -- Expiring soon: replace-by is after today and within 3 days (SRS 3.5, S3).
   select
     'expiring_batch'::text,
     p.name || ' batch expires soon',
@@ -44,11 +45,12 @@ begin
   join public.products p on p.id = b.product_id
   where b.removed_at is null
     and b.quantity > 0
-    and b.replace_by between v_today and v_today + 3
+    and b.replace_by > v_today
+    and b.replace_by <= v_today + 3
 
   union all
 
-  -- Expired, with stock still recorded.
+  -- Expired: on or after replace-by (SRS 3.5), with stock still recorded.
   select
     'expired_batch'::text,
     p.name || ' batch has expired',
@@ -58,7 +60,7 @@ begin
   join public.products p on p.id = b.product_id
   where b.removed_at is null
     and b.quantity > 0
-    and b.replace_by < v_today
+    and b.replace_by <= v_today
 
   union all
 
