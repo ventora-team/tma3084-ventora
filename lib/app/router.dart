@@ -350,9 +350,8 @@ class _WideSidebar extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.notifications_outlined),
             title: const Text('Alerts'),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AlertsPage()),
-            ),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const AlertsPage())),
           ),
           if (onSignOut != null)
             ListTile(

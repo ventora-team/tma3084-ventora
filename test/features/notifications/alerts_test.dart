@@ -35,13 +35,19 @@ void main() {
 
     test('rejects an unknown kind', () {
       expect(
-        () => StaffAlert.fromRow({'kind': 'mystery', 'title': 'T', 'detail': 'D'}),
+        () => StaffAlert.fromRow({
+          'kind': 'mystery',
+          'title': 'T',
+          'detail': 'D',
+        }),
         throwsFormatException,
       );
     });
   });
 
-  testWidgets('shows an empty message when there are no alerts', (tester) async {
+  testWidgets('shows an empty message when there are no alerts', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(home: AlertsPage(store: _FakeAlertStore(() async => []))),
     );
@@ -70,10 +76,14 @@ void main() {
     expect(find.text('Only 2 left in active batches.'), findsOneWidget);
   });
 
-  testWidgets('shows an error and a retry button when loading fails', (tester) async {
+  testWidgets('shows an error and a retry button when loading fails', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: AlertsPage(store: _FakeAlertStore(() async => throw StateError('x'))),
+        home: AlertsPage(
+          store: _FakeAlertStore(() async => throw StateError('x')),
+        ),
       ),
     );
     await tester.pumpAndSettle();

@@ -53,7 +53,10 @@ class _AlertsPageState extends State<AlertsPage> {
                 children: [
                   const Text('Could not load alerts.'),
                   const SizedBox(height: 12),
-                  OutlinedButton(onPressed: _reload, child: const Text('Try again')),
+                  OutlinedButton(
+                    onPressed: _reload,
+                    child: const Text('Try again'),
+                  ),
                 ],
               ),
             );
