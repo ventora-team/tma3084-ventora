@@ -162,7 +162,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
     if (time == null || !mounted) return;
     setState(() {
-      _pickup = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _pickup = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
       // A deposit needs a pickup after today; otherwise drop it.
       if (!_pickupAfterToday && _payMode == 'deposit') _payMode = 'none';
     });
@@ -174,7 +180,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _confirm() async {
@@ -246,7 +253,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           TextField(
             controller: _customer,
             decoration: InputDecoration(
-              labelText: _isWalkIn ? 'Customer name (optional)' : 'Customer name',
+              labelText: _isWalkIn
+                  ? 'Customer name (optional)'
+                  : 'Customer name',
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -316,9 +325,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                     _sumRow('Deposit (30%)', _lines.isEmpty ? null : deposit),
                   _sumRow(
                     mode == 'deposit' ? 'Balance' : 'To pay',
-                    _lines.isEmpty
-                        ? null
-                        : (mode == 'deposit' ? balance : t),
+                    _lines.isEmpty ? null : (mode == 'deposit' ? balance : t),
                   ),
                   const Padding(
                     padding: EdgeInsets.only(top: 4),
@@ -346,10 +353,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   value: 'deposit',
                   child: Text('Deposit 30%'),
                 ),
-              const DropdownMenuItem(
-                value: 'full',
-                child: Text('Pay in full'),
-              ),
+              const DropdownMenuItem(value: 'full', child: Text('Pay in full')),
             ],
             onChanged: (v) {
               if (v != null) setState(() => _payMode = v);
