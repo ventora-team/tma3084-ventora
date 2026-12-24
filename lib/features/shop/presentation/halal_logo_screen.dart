@@ -30,10 +30,9 @@ class _HalalLogoScreenState extends State<HalalLogoScreen> {
     );
     if (files.isEmpty) return;
     final file = files.first;
-    final bytes =
-        file.bytes ??
-        (file.path == null ? null : await File(file.path!).readAsBytes());
-    if (bytes == null) return;
+    final path = file.path;
+    if (path == null) return;
+    final bytes = await File(path).readAsBytes();
 
     setState(() => _busy = true);
     try {
