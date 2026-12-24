@@ -9,6 +9,13 @@ import '../domain/order_rules.dart';
 const kChannels = ['WhatsApp', 'TikTok', 'Facebook', 'Grab', 'Walk-in'];
 // Allergy options from the design. Mandatory before confirming (FR-03).
 const kAllergens = ['None', 'Nuts', 'Dairy', 'Eggs', 'Gluten', 'Other'];
+// Payment methods (SRS FR-05). Cash is confirmed at once; the others wait for verification.
+const kPayMethods = {
+  'cash': 'Cash',
+  'duitnow_qr': 'DuitNow QR',
+  'bank_transfer': 'Bank transfer',
+  'other': 'Other',
+};
 
 String _dbChannel(String label) => switch (label) {
   'WhatsApp' => 'whatsapp',
@@ -46,6 +53,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   DateTime? _pickup;
   String _channel = kChannels.first;
   final Set<String> _allergens = {};
+
+  /// 'none' (not paid yet), 'deposit' (future pickups only) or 'full'.
+  String _payMode = 'none';
+  String _payMethod = 'cash';
   bool _saving = false;
 
   @override
@@ -100,6 +111,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     return p.isAfter(DateTime(now.year, now.month, now.day + 1));
   }
 
+  /// A deposit applies only to a pickup after today (SRS FR-05).
+  String get _effectivePayMode =>
+      (_payMode == 'deposit' && !_pickupAfterToday) ? 'none' : _payMode;
+
   /// What is still needed before Confirm, or null when the order can be saved.
   /// Walk-in sales need no name, phone or pickup time (SRS FR-16, FR-01).
   String? get _missingInfo {
@@ -147,13 +162,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
     if (time == null || !mounted) return;
     setState(() {
-      _pickup = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      );
+      _pickup = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      // A deposit needs a pickup after today; otherwise drop it.
+      if (!_pickupAfterToday && _payMode == 'deposit') _payMode = 'none';
     });
   }
 
@@ -162,13 +173,19 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     setState(() => _lines.add(_OrderLine(_products.first, 1)));
   }
 
+  void _snack(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _confirm() async {
     setState(() => _saving = true);
     final allergies = _allergens
         .map((a) => a == 'Other' ? 'Other: ${_other.text.trim()}' : a)
         .join(', ');
+
+    int? orderId;
     try {
-      await _store.createOrder(
+      orderId = await _store.createOrder(
         customerName: _customer.text.trim(),
         customerPhone: _phone.text.trim(),
         channel: _dbChannel(_channel),
@@ -184,15 +201,31 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             },
         ],
       );
-      if (!mounted) return;
-      Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not save the order: $e')));
+      _snack('Could not save the order: $e');
+      return;
     }
+
+    final mode = _effectivePayMode;
+    if (mode != 'none') {
+      try {
+        await _store.recordPayment(
+          orderId: orderId!,
+          mode: mode,
+          method: _payMethod,
+        );
+      } catch (e) {
+        // The order is saved. Staff can record the payment from the order later.
+        if (mounted) {
+          _snack('Order saved, but the payment was not recorded: $e');
+        }
+      }
+    }
+
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
   }
 
   @override
@@ -203,6 +236,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     final theme = Theme.of(context);
     final p = _pickup;
     final missing = _missingInfo;
+    final mode = _effectivePayMode;
 
     return Scaffold(
       appBar: AppBar(title: const Text('New order')),
@@ -212,9 +246,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           TextField(
             controller: _customer,
             decoration: InputDecoration(
-              labelText: _isWalkIn
-                  ? 'Customer name (optional)'
-                  : 'Customer name',
+              labelText: _isWalkIn ? 'Customer name (optional)' : 'Customer name',
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -280,11 +312,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               child: Column(
                 children: [
                   _sumRow('Estimated total', _lines.isEmpty ? null : t),
-                  if (_pickupAfterToday)
+                  if (mode == 'deposit')
                     _sumRow('Deposit (30%)', _lines.isEmpty ? null : deposit),
                   _sumRow(
-                    _pickupAfterToday ? 'Balance' : 'To pay in full',
-                    _lines.isEmpty ? null : (_pickupAfterToday ? balance : t),
+                    mode == 'deposit' ? 'Balance' : 'To pay',
+                    _lines.isEmpty
+                        ? null
+                        : (mode == 'deposit' ? balance : t),
                   ),
                   const Padding(
                     padding: EdgeInsets.only(top: 4),
@@ -296,6 +330,52 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 20),
+          Text('Payment', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: mode,
+            decoration: const InputDecoration(labelText: 'Payment now'),
+            items: [
+              const DropdownMenuItem(
+                value: 'none',
+                child: Text('Not paid yet (stays Pending Confirmation)'),
+              ),
+              if (_pickupAfterToday)
+                const DropdownMenuItem(
+                  value: 'deposit',
+                  child: Text('Deposit 30%'),
+                ),
+              const DropdownMenuItem(
+                value: 'full',
+                child: Text('Pay in full'),
+              ),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _payMode = v);
+            },
+          ),
+          if (mode != 'none') ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _payMethod,
+              decoration: const InputDecoration(labelText: 'Method'),
+              items: [
+                for (final e in kPayMethods.entries)
+                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _payMethod = v);
+              },
+            ),
+            if (_payMethod != 'cash')
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Non-cash payments wait for staff to verify them in the bank or merchant app.',
+                ),
+              ),
+          ],
           const SizedBox(height: 20),
           Text(
             'Allergies · ask first (required)',
