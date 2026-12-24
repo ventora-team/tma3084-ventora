@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/supabase_order_store.dart';
 import '../domain/order.dart';
+import 'new_order_screen.dart';
 
 class OrderDetailsScreen extends StatefulWidget {
   const OrderDetailsScreen({super.key, required this.order, this.store});
@@ -119,6 +120,84 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     }
   }
 
+  /// Records a deposit (30%) or the rest of the payment (FR-05). The server
+  /// checks the amounts and the order state; its message is shown if refused.
+  Future<void> _recordPayment() async {
+    final id = o.dbId;
+    if (id == null) {
+      _show('This order is not linked to the database.');
+      return;
+    }
+    final choice = await showDialog<({String mode, String method})>(
+      context: context,
+      builder: (ctx) {
+        var mode = 'deposit';
+        var method = 'cash';
+        return StatefulBuilder(
+          builder: (ctx, setDialog) => AlertDialog(
+            title: const Text('Record payment'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: mode,
+                  decoration: const InputDecoration(labelText: 'Payment'),
+                  items: const [
+                    DropdownMenuItem(value: 'deposit', child: Text('Deposit 30%')),
+                    DropdownMenuItem(value: 'full', child: Text('Pay the rest / in full')),
+                  ],
+                  onChanged: (v) => setDialog(() => mode = v ?? mode),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: method,
+                  decoration: const InputDecoration(labelText: 'Method'),
+                  items: [
+                    for (final e in kPayMethods.entries)
+                      DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  ],
+                  onChanged: (v) => setDialog(() => method = v ?? method),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Non-cash payments wait for staff to verify them.',
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Back'),
+              ),
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(ctx, (mode: mode, method: method)),
+                child: const Text('Record'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (choice == null) return;
+
+    setState(() => _busy = true);
+    try {
+      await _store.recordPayment(
+        orderId: id,
+        mode: choice.mode,
+        method: choice.method,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _show('Payment recorded.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _show(_errorText(e));
+    }
+  }
+
   String _errorText(Object e) => e is PostgrestException
       ? e.message
       : 'Could not update the order. Check the connection and try again.';
@@ -214,6 +293,12 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               label: const Text('Copy ready message for WhatsApp'),
             ),
           ],
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _recordPayment,
+            icon: const Icon(Icons.payments_outlined),
+            label: const Text('Record payment'),
+          ),
           if (isCollected) ...[
             const SizedBox(height: 12),
             OutlinedButton(

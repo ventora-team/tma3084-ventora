@@ -15,8 +15,8 @@ class SupabaseOrderStore {
     final rows = await _supabase
         .from('orders')
         .select(
-          'id, order_number, customer_name, channel, pickup_at, status, '
-          'grand_total_sen, allergies',
+          'id, order_number, customer_name, channel, pickup_at, created_at, '
+          'status, grand_total_sen, allergies',
         )
         .neq('status', 'cancelled')
         .order('pickup_at', ascending: true)
@@ -109,7 +109,10 @@ class SupabaseOrderStore {
       dbId: row['id'] as int?,
       id: (row['order_number'] as String?) ?? '${row['id']}',
       customer: (row['customer_name'] as String?) ?? 'Walk-in customer',
-      pickupDate: DateTime.parse(row['pickup_at'] as String).toLocal(),
+      // Walk-in orders have no pickup time, so show the day they were created.
+      pickupDate: DateTime.parse(
+        (row['pickup_at'] ?? row['created_at']) as String,
+      ).toLocal(),
       total: (row['grand_total_sen'] as num? ?? 0) / 100,
       status: statusFromDb(row['status'] as String),
       channel: _channelLabel(row['channel'] as String),
