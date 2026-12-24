@@ -23,7 +23,11 @@ void main() {
         'points_reservation_pending': AlertKind.pointsReservationPending,
       };
       cases.forEach((raw, kind) {
-        final a = StaffAlert.fromRow({'kind': raw, 'title': 'T', 'detail': 'D'});
+        final a = StaffAlert.fromRow({
+          'kind': raw,
+          'title': 'T',
+          'detail': 'D',
+        });
         expect(a.kind, kind);
         expect(a.title, 'T');
         expect(a.detail, 'D');

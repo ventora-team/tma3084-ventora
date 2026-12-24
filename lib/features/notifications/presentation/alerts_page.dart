@@ -8,7 +8,11 @@ import '../domain/alert.dart';
 /// In-app notifications for staff and owner (FR-21). Read-only.
 /// Reloads every 5 minutes while open, and when the app resumes (SDS 5.7).
 class AlertsPage extends StatefulWidget {
-  const AlertsPage({super.key, this.store, this.pollInterval = const Duration(minutes: 5)});
+  const AlertsPage({
+    super.key,
+    this.store,
+    this.pollInterval = const Duration(minutes: 5),
+  });
 
   /// Injected in tests. Defaults to Supabase.
   final AlertStore? store;
