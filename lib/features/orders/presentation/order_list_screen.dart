@@ -41,9 +41,8 @@ class _OrderListScreenState extends State<OrderListScreen> {
   }
 
   Future<void> _openVerify() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const VerifyPaymentsScreen()),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const VerifyPaymentsScreen()));
   }
 
   @override
@@ -75,29 +74,29 @@ class _OrderListScreenState extends State<OrderListScreen> {
 
   Widget _buildList() {
     return FutureBuilder<List<Order>>(
-        future: _orders,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return const Center(child: Text('Could not load orders'));
-          }
-          final orders = snapshot.data ?? const <Order>[];
-          if (orders.isEmpty) {
-            return const Center(child: Text('No orders yet'));
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-            itemCount: orders.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, i) => _OrderCard(
-              order: orders[i],
-              onTap: () => _openDetails(orders[i]),
-            ),
-          );
-        },
-      );
+      future: _orders,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('Could not load orders'));
+        }
+        final orders = snapshot.data ?? const <Order>[];
+        if (orders.isEmpty) {
+          return const Center(child: Text('No orders yet'));
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          itemCount: orders.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, i) => _OrderCard(
+            order: orders[i],
+            onTap: () => _openDetails(orders[i]),
+          ),
+        );
+      },
+    );
   }
 }
 

@@ -67,14 +67,19 @@ class _VerifyPaymentsScreenState extends State<VerifyPaymentsScreen> {
                 children: [
                   const Text('Could not load payments'),
                   const SizedBox(height: 8),
-                  OutlinedButton(onPressed: _reload, child: const Text('Try again')),
+                  OutlinedButton(
+                    onPressed: _reload,
+                    child: const Text('Try again'),
+                  ),
                 ],
               ),
             );
           }
           final items = snapshot.data ?? const <PendingPayment>[];
           if (items.isEmpty) {
-            return const Center(child: Text('No payments waiting for verification'));
+            return const Center(
+              child: Text('No payments waiting for verification'),
+            );
           }
           return ListView.separated(
             padding: const EdgeInsets.all(16),
