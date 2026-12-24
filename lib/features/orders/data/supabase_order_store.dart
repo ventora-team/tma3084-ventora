@@ -24,6 +24,34 @@ class SupabaseOrderStore {
     return [for (final row in rows) _fromRow(row)];
   }
 
+  /// Creates an order through create_order_with_voucher. The server prices the
+  /// items and calculates the total (SRS FR-01, SDS 5.3). Each item is
+  /// {product_id, size_id, quantity}.
+  Future<void> createOrder({
+    required String customerName,
+    required String customerPhone,
+    required String channel,
+    required DateTime pickupAt,
+    required String allergies,
+    required List<Map<String, int>> items,
+  }) async {
+    await _supabase
+        .rpc(
+          'create_order_with_voucher',
+          params: {
+            'p_customer_name': customerName,
+            'p_customer_phone': customerPhone,
+            'p_channel': channel,
+            'p_pickup_at': pickupAt.toUtc().toIso8601String(),
+            'p_allergies': allergies,
+            'p_notes': '',
+            'p_items': items,
+            'p_voucher_id': null,
+          },
+        )
+        .timeout(const Duration(seconds: 15));
+  }
+
   static Order _fromRow(Map<String, dynamic> row) {
     final allergies = (row['allergies'] as String? ?? '').trim();
     return Order(
