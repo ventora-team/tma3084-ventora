@@ -31,7 +31,7 @@ class SupabaseOrderStore {
     required String customerName,
     required String customerPhone,
     required String channel,
-    required DateTime pickupAt,
+    DateTime? pickupAt,
     required String allergies,
     required List<Map<String, int>> items,
   }) async {
@@ -42,7 +42,7 @@ class SupabaseOrderStore {
             'p_customer_name': customerName,
             'p_customer_phone': customerPhone,
             'p_channel': channel,
-            'p_pickup_at': pickupAt.toUtc().toIso8601String(),
+            'p_pickup_at': pickupAt?.toUtc().toIso8601String(),
             'p_allergies': allergies,
             'p_notes': '',
             'p_items': items,
@@ -56,7 +56,7 @@ class SupabaseOrderStore {
     final allergies = (row['allergies'] as String? ?? '').trim();
     return Order(
       id: (row['order_number'] as String?) ?? '${row['id']}',
-      customer: row['customer_name'] as String,
+      customer: (row['customer_name'] as String?) ?? 'Walk-in customer',
       pickupDate: DateTime.parse(row['pickup_at'] as String).toLocal(),
       total: (row['grand_total_sen'] as num? ?? 0) / 100,
       status: statusFromDb(row['status'] as String),

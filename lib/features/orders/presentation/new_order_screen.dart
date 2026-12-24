@@ -90,11 +90,30 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   bool get _allergyAnswered => allergyAnswered(_allergens, _other.text);
 
-  bool get _canConfirm =>
-      _customer.text.trim().isNotEmpty &&
-      _pickup != null &&
-      _lines.isNotEmpty &&
-      _allergyAnswered;
+  bool get _isWalkIn => _channel == 'Walk-in';
+
+  /// A pickup after today needs a phone number (SRS FR-16, DB rule).
+  bool get _pickupAfterToday {
+    final p = _pickup;
+    if (p == null) return false;
+    final now = DateTime.now();
+    return p.isAfter(DateTime(now.year, now.month, now.day + 1));
+  }
+
+  /// What is still needed before Confirm, or null when the order can be saved.
+  /// Walk-in sales need no name, phone or pickup time (SRS FR-16, FR-01).
+  String? get _missingInfo {
+    if (!_isWalkIn) {
+      if (_customer.text.trim().isEmpty) return 'Customer name';
+      if (_pickup == null) return 'Collection date and time';
+      if (_pickupAfterToday && _phone.text.trim().isEmpty) {
+        return 'Phone number (needed for a pickup after today)';
+      }
+    }
+    if (_lines.isEmpty) return 'At least one item';
+    if (!_allergyAnswered) return 'Allergy answer';
+    return null;
+  }
 
   void _toggleAllergen(String a, bool on) {
     setState(() {
@@ -128,13 +147,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
     if (time == null || !mounted) return;
     setState(() {
-      _pickup = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      );
+      _pickup = DateTime(date.year, date.month, date.day, time.hour, time.minute);
     });
   }
 
@@ -153,7 +166,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         customerName: _customer.text.trim(),
         customerPhone: _phone.text.trim(),
         channel: _dbChannel(_channel),
-        pickupAt: _pickup!,
+        // Walk-in with no pickup time: the server uses now.
+        pickupAt: _pickup,
         allergies: allergies,
         items: [
           for (final l in _lines)
@@ -169,9 +183,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not save the order: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save the order: $e')),
+      );
     }
   }
 
@@ -182,6 +196,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     final balance = balanceOf(t);
     final theme = Theme.of(context);
     final p = _pickup;
+    final missing = _missingInfo;
 
     return Scaffold(
       appBar: AppBar(title: const Text('New order')),
@@ -190,14 +205,19 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         children: [
           TextField(
             controller: _customer,
-            decoration: const InputDecoration(labelText: 'Customer name'),
+            decoration: InputDecoration(
+              labelText: _isWalkIn ? 'Customer name (optional)' : 'Customer name',
+            ),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Phone (+60)'),
+            decoration: InputDecoration(
+              labelText: _isWalkIn ? 'Phone (+60, optional)' : 'Phone (+60)',
+            ),
+            onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
@@ -217,7 +237,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             icon: const Icon(Icons.calendar_today),
             label: Text(
               p == null
-                  ? 'Choose collection date and time'
+                  ? (_isWalkIn
+                        ? 'Collection time (optional: now)'
+                        : 'Choose collection date and time')
                   : 'Collection ${p.day}/${p.month}/${p.year} '
                         '${p.hour.toString().padLeft(2, '0')}:'
                         '${p.minute.toString().padLeft(2, '0')}',
@@ -231,6 +253,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           else if (_products.isEmpty)
             const Text('No products with a price yet.')
           else ...[
+            if (_lines.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text('No items yet.'),
+              ),
             for (var i = 0; i < _lines.length; i++) _lineRow(i, _lines[i]),
             OutlinedButton.icon(
               onPressed: _addLine,
@@ -244,13 +271,16 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  _sumRow('Estimated total', t),
-                  _sumRow('Deposit (30%)', deposit),
-                  _sumRow('Balance', balance),
+                  _sumRow(
+                    'Estimated total',
+                    _lines.isEmpty ? null : t,
+                  ),
+                  _sumRow('Deposit (30%)', _lines.isEmpty ? null : deposit),
+                  _sumRow('Balance', _lines.isEmpty ? null : balance),
                   const Padding(
                     padding: EdgeInsets.only(top: 4),
                     child: Text(
-                      'The server calculates the final total when the order is saved.',
+                      'Estimate only. The server calculates the final total, including SST, when the order is saved.',
                     ),
                   ),
                 ],
@@ -285,14 +315,14 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               onChanged: (_) => setState(() {}),
             ),
           ],
-          if (!_allergyAnswered)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('Choose None or at least one allergy to continue.'),
-            ),
           const SizedBox(height: 24),
+          if (missing != null && !_saving)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('Still needed: $missing'),
+            ),
           FilledButton(
-            onPressed: _canConfirm && !_saving ? _confirm : null,
+            onPressed: missing == null && !_saving ? _confirm : null,
             child: const Text('Confirm order'),
           ),
         ],
@@ -349,11 +379,15 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
   }
 
-  Widget _sumRow(String label, double value) => Padding(
+  /// Shows "—" when there is no value yet.
+  Widget _sumRow(String label, double? value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [Text(label), Text('RM ${value.toStringAsFixed(2)}')],
+      children: [
+        Text(label),
+        Text(value == null ? '—' : 'RM ${value.toStringAsFixed(2)}'),
+      ],
     ),
   );
 }
