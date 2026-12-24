@@ -108,9 +108,14 @@ class _VerifyPaymentsScreenState extends State<VerifyPaymentsScreen> {
                           ],
                         ),
                       ),
-                      FilledButton(
-                        onPressed: busy ? null : () => _verify(p),
-                        child: const Text('Verify'),
+                      // A fixed width: the theme's button asks for infinite
+                      // width, which cannot be laid out inside a Row.
+                      SizedBox(
+                        width: 110,
+                        child: FilledButton(
+                          onPressed: busy ? null : () => _verify(p),
+                          child: const Text('Verify'),
+                        ),
                       ),
                     ],
                   ),
