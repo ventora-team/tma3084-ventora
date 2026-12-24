@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/order.dart';
+import '../domain/pending_payment.dart';
 
 /// Reads and writes orders in `public.orders` (FR-01, FR-04, FR-05).
 /// Database statuses are mapped to the app's OrderStatus values.
@@ -102,6 +103,40 @@ class SupabaseOrderStore {
     OrderStatus.ready => 'ready',
     OrderStatus.collected => 'completed',
   };
+
+  /// Payments waiting for staff to check in the bank or merchant app (FR-05).
+  Future<List<PendingPayment>> fetchPendingPayments() async {
+    final rows = await _supabase
+        .from('payments')
+        .select(
+          'id, payment_stage, amount_sen, payment_method, '
+          'orders(order_number, customer_name)',
+        )
+        .eq('status', 'pending_verification')
+        .order('id', ascending: true)
+        .timeout(const Duration(seconds: 15));
+    return [
+      for (final row in rows)
+        PendingPayment(
+          id: row['id'] as int,
+          orderNumber:
+              ((row['orders'] as Map?)?['order_number'] as String?) ?? '-',
+          customer:
+              ((row['orders'] as Map?)?['customer_name'] as String?) ??
+              'Walk-in customer',
+          stage: row['payment_stage'] as String,
+          amountSen: (row['amount_sen'] as num).toInt(),
+          method: row['payment_method'] as String,
+        ),
+    ];
+  }
+
+  /// Marks a DuitNow or bank payment as verified (FR-05). Staff only.
+  Future<void> verifyPayment(int paymentId) async {
+    await _supabase
+        .rpc('verify_payment', params: {'p_payment_id': paymentId})
+        .timeout(const Duration(seconds: 15));
+  }
 
   static Order _fromRow(Map<String, dynamic> row) {
     final allergies = (row['allergies'] as String? ?? '').trim();

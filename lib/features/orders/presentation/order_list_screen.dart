@@ -4,6 +4,7 @@ import '../domain/order.dart';
 import '../data/supabase_order_store.dart';
 import 'new_order_screen.dart';
 import 'order_details_screen.dart';
+import 'verify_payments_screen.dart';
 
 class OrderListScreen extends StatefulWidget {
   const OrderListScreen({super.key});
@@ -39,6 +40,12 @@ class _OrderListScreenState extends State<OrderListScreen> {
     }
   }
 
+  Future<void> _openVerify() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const VerifyPaymentsScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -47,7 +54,27 @@ class _OrderListScreenState extends State<OrderListScreen> {
         icon: const Icon(Icons.add),
         label: const Text('New order'),
       ),
-      body: FutureBuilder<List<Order>>(
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _openVerify,
+                icon: const Icon(Icons.verified_outlined),
+                label: const Text('Payments to verify'),
+              ),
+            ),
+          ),
+          Expanded(child: _buildList()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildList() {
+    return FutureBuilder<List<Order>>(
         future: _orders,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -70,8 +97,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
             ),
           );
         },
-      ),
-    );
+      );
   }
 }
 
