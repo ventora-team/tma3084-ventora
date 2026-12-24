@@ -152,7 +152,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
             initialValue: _category,
             decoration: const InputDecoration(labelText: 'Category'),
             items: [
-              for (final c in _categoryRepo.categories)
+              for (final c in {..._categoryRepo.categories, _category})
                 DropdownMenuItem(value: c, child: Text(c)),
             ],
             onChanged: (v) => setState(() {
