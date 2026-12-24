@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/order.dart';
-import '../data/order_repository.dart';
+import '../data/supabase_order_store.dart';
 import 'new_order_screen.dart';
 import 'order_details_screen.dart';
 
@@ -13,7 +13,7 @@ class OrderListScreen extends StatefulWidget {
 }
 
 class _OrderListScreenState extends State<OrderListScreen> {
-  final _repo = OrderRepository();
+  final _repo = SupabaseOrderStore();
   late Future<List<Order>> _orders = _repo.fetchOrders();
 
   void _reload() {

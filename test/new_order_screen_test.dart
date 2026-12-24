@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mawar_cake_house/features/orders/domain/order_rules.dart';
 import 'package:mawar_cake_house/features/orders/presentation/new_order_screen.dart';
 
 Future<void> pumpOrder(WidgetTester t) async {
@@ -19,12 +20,9 @@ void main() {
     expect(button.onPressed, isNull);
   });
 
-  testWidgets('deposit and balance show 30% and 70% of the total', (t) async {
-    await pumpOrder(t);
-    await t.enterText(find.widgetWithText(TextField, 'Total (RM)'), '100');
-    await t.pump();
-    expect(find.text('RM 30.00'), findsOneWidget);
-    expect(find.text('RM 70.00'), findsOneWidget);
+  test('deposit is 30% and balance is 70% of the total', () {
+    expect(depositOf(100), closeTo(30, 0.001));
+    expect(balanceOf(100), closeTo(70, 0.001));
   });
 
   testWidgets('choosing Other asks for a description', (t) async {

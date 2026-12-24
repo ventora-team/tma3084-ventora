@@ -1,15 +1,36 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/order.dart';
-import '../data/order_repository.dart';
+import '../../menu/data/menu_repository.dart';
+import '../../menu/data/supabase_menu_store.dart';
+import '../data/supabase_order_store.dart';
 import '../domain/order_rules.dart';
 
-// Channels from the client meeting notes (15 Oct).
+// Channels from the client meeting notes (15 Oct). Grab is stored as 'other'.
 const kChannels = ['WhatsApp', 'TikTok', 'Facebook', 'Grab', 'Walk-in'];
-// TODO(OI-xx): sizes and the "day-type" option are not confirmed.
-const kSizes = ['Small', 'Medium', 'Large'];
 // Allergy options from the design. Mandatory before confirming (FR-03).
 const kAllergens = ['None', 'Nuts', 'Dairy', 'Eggs', 'Gluten', 'Other'];
+// Payment methods (SRS FR-05). Cash is confirmed at once; the others wait for verification.
+const kPayMethods = {
+  'cash': 'Cash',
+  'duitnow_qr': 'DuitNow QR',
+  'bank_transfer': 'Bank transfer',
+  'other': 'Other',
+};
+
+String _dbChannel(String label) => switch (label) {
+  'WhatsApp' => 'whatsapp',
+  'TikTok' => 'tiktok',
+  'Facebook' => 'facebook',
+  'Walk-in' => 'walk_in',
+  _ => 'other',
+};
+
+class _OrderLine {
+  _OrderLine(this.product, this.quantity);
+
+  MenuItem product;
+  int quantity;
+}
 
 class NewOrderScreen extends StatefulWidget {
   const NewOrderScreen({super.key});
@@ -19,33 +40,95 @@ class NewOrderScreen extends StatefulWidget {
 }
 
 class _NewOrderScreenState extends State<NewOrderScreen> {
-  final _repo = OrderRepository();
+  final _store = SupabaseOrderStore();
+  final _menu = SupabaseMenuStore();
   final _customer = TextEditingController();
-  final _total = TextEditingController();
+  final _phone = TextEditingController();
   final _other = TextEditingController();
+
+  /// Available products that have a standard size price.
+  List<MenuItem> _products = const [];
+  bool _loadingProducts = true;
+  final List<_OrderLine> _lines = [];
   DateTime? _pickup;
   String _channel = kChannels.first;
-  String _size = 'Medium';
   final Set<String> _allergens = {};
+
+  /// 'none' (not paid yet), 'deposit' (future pickups only) or 'full'.
+  String _payMode = 'none';
+  String _payMethod = 'cash';
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
+  }
 
   @override
   void dispose() {
     _customer.dispose();
-    _total.dispose();
+    _phone.dispose();
     _other.dispose();
     super.dispose();
   }
 
-  double? get _totalValue => parseTotal(_total.text);
+  Future<void> _loadProducts() async {
+    try {
+      final all = await _menu.fetchAll();
+      if (!mounted) return;
+      setState(() {
+        _products = [
+          for (final p in all)
+            if (p.available && p.sizeId != null && p.priceSen != null) p,
+        ];
+        _loadingProducts = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingProducts = false);
+    }
+  }
+
+  /// Estimate only. The server prices the order and calculates the final total.
+  double get _estimate {
+    var sen = 0;
+    for (final l in _lines) {
+      sen += (l.product.priceSen ?? 0) * l.quantity;
+    }
+    return sen / 100;
+  }
 
   bool get _allergyAnswered => allergyAnswered(_allergens, _other.text);
 
-  bool get _canConfirm =>
-      _customer.text.trim().isNotEmpty &&
-      _pickup != null &&
-      _totalValue != null &&
-      _allergyAnswered;
+  bool get _isWalkIn => _channel == 'Walk-in';
+
+  /// A pickup after today needs a phone number (SRS FR-16, DB rule).
+  bool get _pickupAfterToday {
+    final p = _pickup;
+    if (p == null) return false;
+    final now = DateTime.now();
+    return p.isAfter(DateTime(now.year, now.month, now.day + 1));
+  }
+
+  /// A deposit applies only to a pickup after today (SRS FR-05).
+  String get _effectivePayMode =>
+      (_payMode == 'deposit' && !_pickupAfterToday) ? 'none' : _payMode;
+
+  /// What is still needed before Confirm, or null when the order can be saved.
+  /// Walk-in sales need no name, phone or pickup time (SRS FR-16, FR-01).
+  String? get _missingInfo {
+    if (!_isWalkIn) {
+      if (_customer.text.trim().isEmpty) return 'Customer name';
+      if (_pickup == null) return 'Collection date and time';
+      if (_pickupAfterToday && _phone.text.trim().isEmpty) {
+        return 'Phone number (needed for a pickup after today)';
+      }
+    }
+    if (_lines.isEmpty) return 'At least one item';
+    if (!_allergyAnswered) return 'Allergy answer';
+    return null;
+  }
 
   void _toggleAllergen(String a, bool on) {
     setState(() {
@@ -64,45 +147,103 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     });
   }
 
-  Future<void> _pickDate() async {
+  Future<void> _pickDateTime() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final date = await showDatePicker(
       context: context,
       initialDate: _pickup ?? now,
       firstDate: now,
       lastDate: DateTime(now.year + 2),
     );
-    if (picked != null) setState(() => _pickup = picked);
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 10, minute: 0),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _pickup = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
+      // A deposit needs a pickup after today; otherwise drop it.
+      if (!_pickupAfterToday && _payMode == 'deposit') _payMode = 'none';
+    });
+  }
+
+  void _addLine() {
+    if (_products.isEmpty) return;
+    setState(() => _lines.add(_OrderLine(_products.first, 1)));
+  }
+
+  void _snack(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _confirm() async {
     setState(() => _saving = true);
-    final allergens = _allergens
+    final allergies = _allergens
         .map((a) => a == 'Other' ? 'Other: ${_other.text.trim()}' : a)
-        .toList();
-    await _repo.add(
-      Order(
-        id: _repo.nextId(),
-        customer: _customer.text.trim(),
-        pickupDate: _pickup!,
-        total: _totalValue!,
-        status: OrderStatus.received,
-        channel: _channel,
-        size: _size,
-        allergens: allergens,
-      ),
-    );
+        .join(', ');
+
+    int? orderId;
+    try {
+      orderId = await _store.createOrder(
+        customerName: _customer.text.trim(),
+        customerPhone: _phone.text.trim(),
+        channel: _dbChannel(_channel),
+        // Walk-in with no pickup time: the server uses now.
+        pickupAt: _pickup,
+        allergies: allergies,
+        items: [
+          for (final l in _lines)
+            {
+              'product_id': int.parse(l.product.id),
+              'size_id': l.product.sizeId!,
+              'quantity': l.quantity,
+            },
+        ],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _snack('Could not save the order: $e');
+      return;
+    }
+
+    final mode = _effectivePayMode;
+    if (mode != 'none') {
+      try {
+        await _store.recordPayment(
+          orderId: orderId,
+          mode: mode,
+          method: _payMethod,
+        );
+      } catch (e) {
+        // The order is saved. Staff can record the payment from the order later.
+        if (mounted) {
+          _snack('Order saved, but the payment was not recorded: $e');
+        }
+      }
+    }
+
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = _totalValue ?? 0;
+    final t = _estimate;
     final deposit = depositOf(t);
     final balance = balanceOf(t);
     final theme = Theme.of(context);
     final p = _pickup;
+    final missing = _missingInfo;
+    final mode = _effectivePayMode;
 
     return Scaffold(
       appBar: AppBar(title: const Text('New order')),
@@ -111,8 +252,19 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         children: [
           TextField(
             controller: _customer,
-            decoration: const InputDecoration(
-              labelText: 'Customer name and phone',
+            decoration: InputDecoration(
+              labelText: _isWalkIn
+                  ? 'Customer name (optional)'
+                  : 'Customer name',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: _isWalkIn ? 'Phone (+60, optional)' : 'Phone (+60)',
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -129,46 +281,105 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             },
           ),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: _size,
-            decoration: const InputDecoration(labelText: 'Size'),
-            items: [
-              for (final s in kSizes)
-                DropdownMenuItem(value: s, child: Text(s)),
-            ],
-            onChanged: (v) {
-              if (v != null) setState(() => _size = v);
-            },
-          ),
-          const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: _pickDate,
+            onPressed: _pickDateTime,
             icon: const Icon(Icons.calendar_today),
             label: Text(
               p == null
-                  ? 'Choose collection date'
-                  : 'Collection ${p.day}/${p.month}/${p.year}',
+                  ? (_isWalkIn
+                        ? 'Collection time (optional: now)'
+                        : 'Choose collection date and time')
+                  : 'Collection ${p.day}/${p.month}/${p.year} '
+                        '${p.hour.toString().padLeft(2, '0')}:'
+                        '${p.minute.toString().padLeft(2, '0')}',
             ),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _total,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Total (RM)'),
-            onChanged: (_) => setState(() {}),
-          ),
+          const SizedBox(height: 20),
+          Text('Items', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          if (_loadingProducts)
+            const Center(child: CircularProgressIndicator())
+          else if (_products.isEmpty)
+            const Text('No products with a price yet.')
+          else ...[
+            if (_lines.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text('No items yet.'),
+              ),
+            for (var i = 0; i < _lines.length; i++) _lineRow(i, _lines[i]),
+            OutlinedButton.icon(
+              onPressed: _addLine,
+              icon: const Icon(Icons.add),
+              label: const Text('Add item'),
+            ),
+          ],
           const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  _sumRow('Deposit (30%)', deposit),
-                  _sumRow('Balance', balance),
+                  _sumRow('Estimated total', _lines.isEmpty ? null : t),
+                  if (mode == 'deposit')
+                    _sumRow('Deposit (30%)', _lines.isEmpty ? null : deposit),
+                  _sumRow(
+                    mode == 'deposit' ? 'Balance' : 'To pay',
+                    _lines.isEmpty ? null : (mode == 'deposit' ? balance : t),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Estimate only. The server calculates the final total, including SST, when the order is saved.',
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
+          const SizedBox(height: 20),
+          Text('Payment', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: mode,
+            decoration: const InputDecoration(labelText: 'Payment now'),
+            items: [
+              const DropdownMenuItem(
+                value: 'none',
+                child: Text('Not paid yet (stays Pending Confirmation)'),
+              ),
+              if (_pickupAfterToday)
+                const DropdownMenuItem(
+                  value: 'deposit',
+                  child: Text('Deposit 30%'),
+                ),
+              const DropdownMenuItem(value: 'full', child: Text('Pay in full')),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _payMode = v);
+            },
+          ),
+          if (mode != 'none') ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _payMethod,
+              decoration: const InputDecoration(labelText: 'Method'),
+              items: [
+                for (final e in kPayMethods.entries)
+                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _payMethod = v);
+              },
+            ),
+            if (_payMethod != 'cash')
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Non-cash payments wait for staff to verify them in the bank or merchant app.',
+                ),
+              ),
+          ],
           const SizedBox(height: 20),
           Text(
             'Allergies · ask first (required)',
@@ -197,14 +408,14 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               onChanged: (_) => setState(() {}),
             ),
           ],
-          if (!_allergyAnswered)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('Choose None or at least one allergy to continue.'),
-            ),
           const SizedBox(height: 24),
+          if (missing != null && !_saving)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('Still needed: $missing'),
+            ),
           FilledButton(
-            onPressed: _canConfirm && !_saving ? _confirm : null,
+            onPressed: missing == null && !_saving ? _confirm : null,
             child: const Text('Confirm order'),
           ),
         ],
@@ -212,11 +423,64 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
   }
 
-  Widget _sumRow(String label, double value) => Padding(
+  Widget _lineRow(int index, _OrderLine line) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              initialValue: line.product.id,
+              decoration: const InputDecoration(labelText: 'Product'),
+              items: [
+                for (final p in _products)
+                  DropdownMenuItem(
+                    value: p.id,
+                    child: Text(
+                      '${p.name} · RM ${((p.priceSen ?? 0) / 100).toStringAsFixed(2)}',
+                    ),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() {
+                  line.product = _products.firstWhere((p) => p.id == v);
+                });
+              },
+            ),
+          ),
+          IconButton(
+            tooltip: 'Less',
+            icon: const Icon(Icons.remove),
+            onPressed: line.quantity > 1
+                ? () => setState(() => line.quantity--)
+                : null,
+          ),
+          Text('${line.quantity}'),
+          IconButton(
+            tooltip: 'More',
+            icon: const Icon(Icons.add),
+            onPressed: () => setState(() => line.quantity++),
+          ),
+          IconButton(
+            tooltip: 'Remove item',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => setState(() => _lines.removeAt(index)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Shows "—" when there is no value yet.
+  Widget _sumRow(String label, double? value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [Text(label), Text('RM ${value.toStringAsFixed(2)}')],
+      children: [
+        Text(label),
+        Text(value == null ? '—' : 'RM ${value.toStringAsFixed(2)}'),
+      ],
     ),
   );
 }
