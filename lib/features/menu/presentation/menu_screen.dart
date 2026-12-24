@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/session.dart';
+import '../../shop/presentation/halal_logo_screen.dart';
 import '../data/category_store.dart';
 import '../data/menu_repository.dart';
 import '../domain/category_repository.dart';
@@ -72,6 +74,17 @@ class _MenuScreenState extends State<MenuScreen> {
 
     return Column(
       children: [
+        if (currentRole.value.isManager)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const HalalLogoScreen()),
+              ),
+              icon: const Icon(Icons.verified_outlined),
+              label: const Text('Halal logo'),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
           child: Row(

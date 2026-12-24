@@ -172,3 +172,13 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+/* Halal logo: small, in the top-right corner (FR-06, FR-08) */
+#halal-logo {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  width: 56px;
+  height: auto;
+  z-index: 10;
+}
