@@ -27,11 +27,16 @@ class _OrderListScreenState extends State<OrderListScreen> {
   }
 
   Future<void> _openDetails(Order order) async {
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => OrderDetailsScreen(order: order)));
-    // Status may have changed, so rebuild the list
-    if (mounted) setState(() {});
+    final cancelled = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => OrderDetailsScreen(order: order)),
+    );
+    // A cancelled order leaves the list, so fetch again. Other changes only
+    // need a rebuild, because the order object is updated in place.
+    if (cancelled == true) {
+      _reload();
+    } else if (mounted) {
+      setState(() {});
+    }
   }
 
   @override

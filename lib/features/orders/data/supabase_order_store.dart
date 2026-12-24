@@ -73,9 +73,40 @@ class SupabaseOrderStore {
     return Map<String, dynamic>.from(result as Map);
   }
 
+  /// Moves an order to a database status through set_order_status (FR-04).
+  /// The server checks the allowed steps, the deposit and the balance, and
+  /// writes the history entry. Returns the status now stored.
+  Future<String> setOrderStatus({
+    required int orderId,
+    required String toStatus,
+    String note = '',
+  }) async {
+    final result = await _supabase
+        .rpc(
+          'set_order_status',
+          params: {
+            'p_order_id': orderId,
+            'p_to_status': toStatus,
+            'p_note': note,
+          },
+        )
+        .timeout(const Duration(seconds: 15));
+    return result as String;
+  }
+
+  /// App status to database status, for moving an order to that status.
+  static String statusToDb(OrderStatus status) => switch (status) {
+    OrderStatus.received => 'pending_confirmation',
+    OrderStatus.depositPaid => 'confirmed',
+    OrderStatus.preparing => 'preparing',
+    OrderStatus.ready => 'ready',
+    OrderStatus.collected => 'completed',
+  };
+
   static Order _fromRow(Map<String, dynamic> row) {
     final allergies = (row['allergies'] as String? ?? '').trim();
     return Order(
+      dbId: row['id'] as int?,
       id: (row['order_number'] as String?) ?? '${row['id']}',
       customer: (row['customer_name'] as String?) ?? 'Walk-in customer',
       pickupDate: DateTime.parse(row['pickup_at'] as String).toLocal(),
