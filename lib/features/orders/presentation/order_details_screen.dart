@@ -1,11 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/widgets/paper_card.dart';
+import '../data/order_store.dart';
+import '../domain/money.dart';
 import '../domain/order.dart';
+import 'order_widgets.dart';
 
 class OrderDetailsScreen extends StatefulWidget {
-  const OrderDetailsScreen({super.key, required this.order});
+  const OrderDetailsScreen({
+    super.key,
+    required this.store,
+    required this.order,
+  });
 
+  final OrderStore store;
   final Order order;
 
   @override
@@ -13,117 +22,257 @@ class OrderDetailsScreen extends StatefulWidget {
 }
 
 class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
-  Order get o => widget.order;
+  late Order o = widget.order;
+  String _method = 'cash';
+  bool _busy = false;
 
-  OrderStatus? get _next {
-    final i = OrderStatus.values.indexOf(o.status);
-    return i < OrderStatus.values.length - 1 ? OrderStatus.values[i + 1] : null;
+  void _say(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _run(Future<void> Function() change) async {
+    setState(() => _busy = true);
+    try {
+      await change();
+      final orders = await widget.store.fetchOrders();
+      if (!mounted) return;
+      o = orders.firstWhere((x) => x.id == o.id, orElse: () => o);
+    } catch (e) {
+      if (!mounted) return;
+      _say(orderErrorText(e));
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
-  void _advance() {
-    final n = _next;
-    if (n == null) return;
-    setState(() => o.status = n);
+  Future<void> _advance(OrderStatus next) async {
+    if (next == OrderStatus.completed) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Confirm customer pickup?'),
+          content: const Text(
+            'Only complete this order after the customer has collected '
+            'the cake and the payment requirements have been met.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Not yet'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirm pickup'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true || !mounted) return;
+    }
+
+    await _run(() => widget.store.setStatus(o.id, next));
   }
 
-  String _money(double v) => 'RM ${v.toStringAsFixed(2)}';
+  Future<void> _cancel() async {
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancel this order?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('A recorded deposit is kept by the shop.'),
+            TextField(
+              controller: reason,
+              decoration: const InputDecoration(labelText: 'Reason'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep order'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cancel order'),
+          ),
+        ],
+      ),
+    );
 
-  String get _readyMessage {
-    final p = o.pickupDate;
-    return 'Hi ${o.customer}, your order ${o.id} is ready for collection on '
-        '${p.day}/${p.month}/${p.year}. Balance due: ${_money(o.balance)}. '
-        'Thank you for choosing Mawar Cake House.';
+    if (ok != true) return;
+
+    await _run(
+      () => widget.store.setStatus(
+        o.id,
+        OrderStatus.cancelled,
+        note: reason.text.trim(),
+      ),
+    );
+
+    reason.dispose();
   }
 
   Future<void> _copyReady() async {
-    await Clipboard.setData(ClipboardData(text: _readyMessage));
+    await Clipboard.setData(ClipboardData(text: o.readyMessage));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Copied. Paste it into WhatsApp.')),
-    );
+    _say('Copied. Paste it into WhatsApp.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = o.pickupDate;
-    final theme = Theme.of(context);
-    final next = _next;
+    final next = o.status.next;
+    final block = o.blockReason;
+    final finished =
+        o.status == OrderStatus.completed || o.status == OrderStatus.cancelled;
 
     return Scaffold(
-      appBar: AppBar(title: Text(o.id)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(o.customer, style: theme.textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text(
-            '${o.channel} · ${o.size} · Pickup ${p.day}/${p.month}/${p.year}',
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                children: [
-                  _row('Total', _money(o.total)),
-                  _row('Deposit (30%)', _money(o.deposit)),
-                  _row('Balance', _money(o.balance)),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              title: const Text('Allergy'),
-              subtitle: Text(
-                o.allergens.isEmpty ? 'Not answered' : o.allergens.join(', '),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text('Status', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          for (final s in OrderStatus.values)
-            ListTile(
-              dense: true,
-              leading: Icon(
-                s == o.status
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-              ),
-              title: Text(
-                s.label,
-                style: TextStyle(
-                  fontWeight: s == o.status
-                      ? FontWeight.bold
-                      : FontWeight.normal,
+      appBar: AppBar(title: Text(o.number)),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _summary(),
+              const SizedBox(height: 12),
+              _progress(),
+              const SizedBox(height: 12),
+              _payment(),
+              const SizedBox(height: 16),
+              if (next != null) ...[
+                if (block != null) Text(block, textAlign: TextAlign.center),
+                FilledButton(
+                  onPressed: _busy || block != null
+                      ? null
+                      : () => _advance(next),
+                  child: Text(
+                    next == OrderStatus.completed
+                        ? 'Confirm pickup & complete order'
+                        : 'Set status: ${next.label}',
+                  ),
                 ),
-              ),
-            ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: next == null ? null : _advance,
-            child: Text(next == null ? 'Collected' : 'Move to: ${next.label}'),
+              ],
+              if (o.status == OrderStatus.ready) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _copyReady,
+                  child: const Text('Copy ready message for WhatsApp'),
+                ),
+              ],
+              if (finished) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _run(() => widget.store.reopen(o.id)),
+                  child: const Text('Reopen order'),
+                ),
+              ],
+              if (!finished)
+                TextButton(
+                  onPressed: _busy ? null : _cancel,
+                  child: const Text('Cancel order'),
+                ),
+            ],
           ),
-          if (o.status == OrderStatus.ready) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _copyReady,
-              icon: const Icon(Icons.copy),
-              label: const Text('Copy ready message for WhatsApp'),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
 
-  Widget _row(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [Text(label), Text(value)],
+  Widget _summary() => PaperCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          o.title,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: StatusPill(status: o.status),
+        ),
+        Text('${o.customer} ${o.customerPhone}'.trim()),
+        Text(kChannels[o.channel] ?? o.channel),
+        Text(
+          'Collection ${formatDate(o.pickupAt)} '
+          '${formatTime(o.pickupAt.hour, o.pickupAt.minute)}',
+        ),
+        for (final l in o.lines) ...[
+          Text('Quantity: ${l.quantity} (${l.product}, ${l.size})'),
+          if (l.design.isNotEmpty) Text('Design: ${l.design}'),
+          if (l.cakeMessage.isNotEmpty) Text('Message: ${l.cakeMessage}'),
+        ],
+        Text('Allergies: ${o.allergies.isEmpty ? '-' : o.allergies}'),
+      ],
+    ),
+  );
+
+  Widget _progress() => PaperCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Order progress'),
+        const SizedBox(height: 8),
+        if (o.status == OrderStatus.cancelled)
+          const Text('This order was cancelled.')
+        else
+          OrderSteps(status: o.status),
+      ],
+    ),
+  );
+
+  Widget _payment() => PaperCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Payment',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        if (o.discountSen > 0)
+          AmountRow('Voucher', '- ${formatRinggit(o.discountSen)}'),
+        AmountRow('SST (${o.sstRate}%)', formatRinggit(o.sstSen)),
+        AmountRow('Total', formatRinggit(o.grandTotalSen)),
+        for (final p in o.payments) ...[
+          AmountRow(
+            '${p.stage == 'deposit' ? 'Deposit' : 'Balance payment'} '
+                '(${kPaymentMethods[p.method] ?? p.method})',
+            '${formatRinggit(p.amountSen)} · '
+                '${p.isPending ? 'Pending verification' : p.status}',
+          ),
+          if (p.isPending && o.status != OrderStatus.cancelled)
+            OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(() => widget.store.confirmPayment(p.id)),
+              child: Text('Confirm ${p.stage} received'),
+            ),
+        ],
+        const Divider(),
+        AmountRow('Balance', formatRinggit(o.balanceSen)),
+        if (o.canRecordBalance) ...[
+          DropdownButtonFormField<String>(
+            initialValue: _method,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Method'),
+            items: [
+              for (final m in kPaymentMethods.entries)
+                DropdownMenuItem(value: m.key, child: Text(m.value)),
+            ],
+            onChanged: (v) => _method = v ?? _method,
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: _busy
+                ? null
+                : () => _run(() => widget.store.recordBalance(o.id, _method)),
+            child: const Text('Record payment'),
+          ),
+        ],
+      ],
     ),
   );
 }

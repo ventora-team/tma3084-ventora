@@ -1,161 +1,216 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/paper_card.dart';
+import '../../../core/widgets/segment_bar.dart';
+import '../data/order_store.dart';
+import '../domain/money.dart';
 import '../domain/order.dart';
-import '../data/order_repository.dart';
 import 'new_order_screen.dart';
 import 'order_details_screen.dart';
+import 'order_widgets.dart';
 
 class OrderListScreen extends StatefulWidget {
-  const OrderListScreen({super.key});
+  const OrderListScreen({super.key, this.store});
+
+  final OrderStore? store;
 
   @override
   State<OrderListScreen> createState() => _OrderListScreenState();
 }
 
 class _OrderListScreenState extends State<OrderListScreen> {
-  final _repo = OrderRepository();
-  late Future<List<Order>> _orders = _repo.fetchOrders();
+  late final OrderStore _store = widget.store ?? SupabaseOrderStore();
+  List<Order> _orders = const [];
+  OrderStatus? _filter;
+  bool _loading = true;
+  String? _error;
 
-  void _reload() {
-    setState(() => _orders = _repo.fetchOrders());
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final orders = await _store.fetchOrders();
+      if (!mounted) return;
+      setState(() {
+        _orders = orders;
+        _error = null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = orderErrorText(e);
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _openNewOrder() async {
-    final added = await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => const NewOrderScreen()));
-    if (added == true) _reload();
+    final number = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => NewOrderScreen(store: _store)),
+    );
+    if (number == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Order $number saved.')));
+    await _load();
   }
 
   Future<void> _openDetails(Order order) async {
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => OrderDetailsScreen(order: order)));
-    // Status may have changed, so rebuild the list
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openNewOrder,
-        icon: const Icon(Icons.add),
-        label: const Text('New order'),
-      ),
-      body: FutureBuilder<List<Order>>(
-        future: _orders,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return const Center(child: Text('Could not load orders'));
-          }
-          final orders = snapshot.data ?? const <Order>[];
-          if (orders.isEmpty) {
-            return const Center(child: Text('No orders yet'));
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-            itemCount: orders.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, i) => _OrderCard(
-              order: orders[i],
-              onTap: () => _openDetails(orders[i]),
-            ),
-          );
-        },
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OrderDetailsScreen(store: _store, order: order),
       ),
     );
+    if (mounted) await _load();
   }
-}
 
-class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order, required this.onTap});
+  Future<void> _advance(Order order) async {
+    final next = order.status.next;
+    if (next == null) return;
 
-  final Order order;
-  final VoidCallback onTap;
+    if (next == OrderStatus.completed) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Confirm customer pickup?'),
+          content: const Text(
+            'Only complete this order after the customer has collected '
+            'the cake and the payment requirements have been met.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Not yet'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirm pickup'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true || !mounted) return;
+    }
+
+    try {
+      await _store.setStatus(order.id, next);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(orderErrorText(e))));
+    }
+
+    if (mounted) await _load();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final p = order.pickupDate;
-    final allergy = !order.allergyAnswered
-        ? 'Allergy not answered'
-        : order.allergyNote.isEmpty
-        ? 'No allergy'
-        : 'Allergy: ${order.allergyNote}';
-    final theme = Theme.of(context);
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${order.id} · ${order.customer}',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Pickup ${p.day}/${p.month}/${p.year}\n'
-                      'Deposit ${order.deposit.toStringAsFixed(2)} · '
-                      'Balance ${order.balance.toStringAsFixed(2)}\n'
-                      '$allergy',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+    final shown = [
+      for (final o in _orders)
+        if (_filter == null || o.status == _filter) o,
+    ];
+
+    return Scaffold(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                SegmentBar(
+                  light: true,
+                  labels: ['All', for (final s in OrderStatus.values) s.label],
+                  selected: _filter?.label ?? 'All',
+                  onSelected: (label) => setState(
+                    () => _filter = label == 'All'
+                        ? null
+                        : OrderStatus.values.firstWhere(
+                            (s) => s.label == label,
+                          ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _StatusPill(status: order.status),
-                  const SizedBox(height: 4),
-                  Text(order.total.toStringAsFixed(2)),
-                ],
-              ),
-            ],
+                const SizedBox(height: 12),
+                if (_loading)
+                  const Center(child: CircularProgressIndicator())
+                else if (_error != null) ...[
+                  Text(_error!, textAlign: TextAlign.center),
+                  TextButton(onPressed: _load, child: const Text('Retry')),
+                ] else if (shown.isEmpty)
+                  const Center(child: Text('No orders yet'))
+                else
+                  for (final o in shown) ...[
+                    _card(o),
+                    const SizedBox(height: 12),
+                  ],
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _openNewOrder,
+                  child: const Text('+ New order'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-}
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.status});
-  final OrderStatus status;
+  Widget _card(Order o) {
+    final next = o.status.next;
 
-  Color get _color => switch (status) {
-    OrderStatus.received => const Color(0xFFE8C872),
-    OrderStatus.depositPaid => const Color(0xFFA8D4F0),
-    OrderStatus.preparing => const Color(0xFF8EC5FF),
-    OrderStatus.ready => const Color(0xFF9BDB9B),
-    OrderStatus.collected => const Color(0xFFBDBDBD),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: _color,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        status.label,
-        style: const TextStyle(color: Color(0xFF1C1412), fontSize: 12),
+    return PaperCard(
+      onTap: () => _openDetails(o),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(o.number),
+              StatusPill(status: o.status),
+            ],
+          ),
+          Text(
+            o.title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          Text(o.customer),
+          Row(
+            children: [
+              const Icon(Icons.calendar_today, size: 16),
+              const SizedBox(width: 6),
+              Flexible(child: Text(formatDate(o.pickupAt))),
+            ],
+          ),
+          Text(
+            o.balanceSen == 0
+                ? 'Paid in full'
+                : 'Balance ${formatRinggit(o.balanceSen)}',
+          ),
+          if (o.isUncollected(DateTime.now()))
+            const Text('Not collected for over 24 hours'),
+          if (next != null && o.blockReason == null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton(
+                onPressed: () => _advance(o),
+                child: Text(
+                  next == OrderStatus.completed
+                      ? 'Confirm pickup & complete'
+                      : 'Mark ${next.label.toLowerCase()}',
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -1,18 +1,83 @@
-// Order rules from the SRS. Pure Dart, no UI, so they can be tested directly.
+﻿// Order rules from the SRS. Pure Dart, no UI, so they can be tested directly.
 
-// Parses the total staff type in. Null when it is not a positive number (FR-05).
+// FR-05: Parses a positive total.
 double? parseTotal(String text) {
-  final t = double.tryParse(text.trim());
-  return (t != null && t > 0) ? t : null;
+  final total = double.tryParse(text.trim());
+  return (total != null && total > 0) ? total : null;
 }
 
-// 30% deposit (BR-01).
+// FR-05: 30% deposit.
 double depositOf(double total) => total * 0.3;
 
-// The rest of the total is the balance (FR-05).
+// FR-05: Remaining balance.
 double balanceOf(double total) => total - depositOf(total);
 
-// Answered when at least one allergy option is chosen, and "Other" has text (FR-03, BR-02).
-bool allergyAnswered(Set<String> allergens, String otherText) =>
-    allergens.isNotEmpty &&
-    (!allergens.contains('Other') || otherText.trim().isNotEmpty);
+// FR-03: Valid allergy options.
+const validAllergyOptions = {
+  'None',
+  'Nuts',
+  'Dairy',
+  'Eggs',
+  'Gluten',
+  'Other',
+};
+
+/// FR-03: Checks whether the allergy answer is valid.
+bool allergyAnswered(Set<String> allergens, String otherText) {
+  if (allergens.isEmpty) return false;
+
+  if (!validAllergyOptions.containsAll(allergens)) {
+    return false;
+  }
+
+  // "None" cannot be selected with another allergy.
+  if (allergens.contains('None') && allergens.length > 1) {
+    return false;
+  }
+
+  // "Other" requires a description.
+  if (allergens.contains('Other') && otherText.trim().isEmpty) {
+    return false;
+  }
+
+  return true;
+}
+
+/// FR-01: Checks customer information requirements.
+String? customerProblem({
+  required String channel,
+  required String name,
+  required String phone,
+  required DateTime pickupAt,
+  required DateTime now,
+}) {
+  final cleanName = name.trim();
+  final cleanPhone = phone.trim();
+
+  // Walk-in sales can be recorded without customer details.
+  if (channel == 'Walk-in') {
+    return null;
+  }
+
+  // Other channels require a customer name.
+  if (cleanName.isEmpty) {
+    return 'Please enter the customer name.';
+  }
+
+  // Future pickup orders require a phone number.
+  if (pickupAt.isAfter(now) && cleanPhone.isEmpty) {
+    return 'Please enter the customer phone number for future pickup orders.';
+  }
+
+  return null;
+}
+
+/// FR-04: Pickup must be between 9:00 AM and 10:00 PM.
+bool withinOperatingHours(DateTime pickup) {
+  final minutes = pickup.hour * 60 + pickup.minute;
+
+  const openingTime = 9 * 60;
+  const closingTime = 22 * 60;
+
+  return minutes >= openingTime && minutes <= closingTime;
+}
