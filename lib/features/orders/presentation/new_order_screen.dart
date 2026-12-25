@@ -55,17 +55,19 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   bool _loadingProducts = true;
   final List<_OrderLine> _lines = [];
   DateTime? _pickup;
-  String _channel = kChannels.first;
+  // Opens on Walk-in: collection is now and payment is full by default.
+  String _channel = 'Walk-in';
   final Set<String> _allergens = {};
 
   /// 'none' (not paid yet), 'deposit' (future pickups only) or 'full'.
-  String _payMode = 'none';
+  String _payMode = 'full';
   String _payMethod = 'cash';
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
+    _pickup = DateTime.now();
     _loadProducts();
   }
 
