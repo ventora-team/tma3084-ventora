@@ -2,15 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../inventory/domain/unit_repository.dart';
 import '../../inventory/presentation/manage_units_dialog.dart';
+import '../data/category_store.dart';
 import '../data/menu_repository.dart';
 import '../domain/category_repository.dart';
 
-// Matches the phone edit screen: Name, Category, Description, Unit, Stock,
-// Remove by, Price, Save Changes.
+// Matches the phone edit screen: Name, Category, Description, Unit,
+// Remove by, Price, Save Changes. Stock comes from batches (Inventory), not here.
 class MenuItemFormScreen extends StatefulWidget {
-  const MenuItemFormScreen({super.key, this.item});
+  const MenuItemFormScreen({super.key, this.item, this.categoryStore});
 
   final MenuItem? item;
+
+  /// Optional, for tests. Defaults to the Supabase-backed store.
+  final CategoryStore? categoryStore;
 
   @override
   State<MenuItemFormScreen> createState() => _MenuItemFormScreenState();
@@ -20,19 +24,19 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   final _repo = MenuRepository();
   late final _unitRepo = UnitRepository(isInUse: _repo.isUnitInUse);
   // Must be declared before _category, which reads it.
-  late final _categoryRepo = CategoryRepository(menu: _repo);
+  late final _categoryRepo = CategoryRepository(
+    menu: _repo,
+    store: widget.categoryStore ?? SupabaseCategoryStore(),
+  );
   late final _name = TextEditingController(text: widget.item?.name ?? '');
   late final _description = TextEditingController(
     text: widget.item?.description ?? '',
   );
-  late final _stock = TextEditingController(
-    text: widget.item?.stock?.toString() ?? '',
-  );
   late final _price = TextEditingController(
     text: widget.item?.price?.toStringAsFixed(2) ?? '',
   );
-  late String _category =
-      widget.item?.category ?? _categoryRepo.categories.first;
+  // Until the categories load, a new item shows Unassigned; see _loadCategories.
+  late String _category = widget.item?.category ?? kUnassignedCategory;
   late String _unit = widget.item?.unit ?? defaultUnitFor(_category);
   late DateTime? _removeBy = widget.item?.removeBy;
 
@@ -43,10 +47,26 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   bool get _unitChanged => widget.item != null && _unit != widget.item!.unit;
 
   @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    await _categoryRepo.load();
+    if (!mounted) return;
+    setState(() {
+      if (widget.item == null) {
+        _category = _categoryRepo.categories.first;
+        if (!_unitChosenByUser) _unit = defaultUnitFor(_category);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     _description.dispose();
-    _stock.dispose();
     _price.dispose();
     super.dispose();
   }
@@ -94,16 +114,14 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
       ..category = _category
       ..description = _description.text.trim()
       ..unit = _unit
-      ..stock = int.tryParse(_stock.text.trim())
       ..priceSen = priceSen
       ..removeBy = _removeBy;
     try {
       await _repo.save(item);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save. Try again.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not save: $e')));
       return;
     }
     if (!mounted) return;
@@ -129,7 +147,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
             initialValue: _category,
             decoration: const InputDecoration(labelText: 'Category'),
             items: [
-              for (final c in _categoryRepo.categories)
+              for (final c in {..._categoryRepo.categories, _category})
                 DropdownMenuItem(value: c, child: Text(c)),
             ],
             onChanged: (v) => setState(() {
@@ -153,7 +171,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
             initialValue: _unit,
             decoration: InputDecoration(
               labelText: 'Unit',
-              helperText: _unitChanged && (widget.item?.stock ?? 0) > 0
+              helperText: _unitChanged
                   ? 'Changing the unit does not convert existing stock.'
                   : null,
             ),
@@ -173,11 +191,6 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
               icon: const Icon(Icons.tune),
               label: const Text('Manage units'),
             ),
-          ),
-          TextField(
-            controller: _stock,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: 'Stock', suffixText: _unit),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(

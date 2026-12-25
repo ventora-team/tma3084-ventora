@@ -4,6 +4,7 @@ import '../domain/order.dart';
 import '../data/supabase_order_store.dart';
 import 'new_order_screen.dart';
 import 'order_details_screen.dart';
+import 'verify_payments_screen.dart';
 
 class OrderListScreen extends StatefulWidget {
   const OrderListScreen({super.key});
@@ -27,11 +28,21 @@ class _OrderListScreenState extends State<OrderListScreen> {
   }
 
   Future<void> _openDetails(Order order) async {
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => OrderDetailsScreen(order: order)));
-    // Status may have changed, so rebuild the list
-    if (mounted) setState(() {});
+    final cancelled = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => OrderDetailsScreen(order: order)),
+    );
+    // A cancelled order leaves the list, so fetch again. Other changes only
+    // need a rebuild, because the order object is updated in place.
+    if (cancelled == true) {
+      _reload();
+    } else if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _openVerify() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const VerifyPaymentsScreen()));
   }
 
   @override
@@ -42,30 +53,49 @@ class _OrderListScreenState extends State<OrderListScreen> {
         icon: const Icon(Icons.add),
         label: const Text('New order'),
       ),
-      body: FutureBuilder<List<Order>>(
-        future: _orders,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return const Center(child: Text('Could not load orders'));
-          }
-          final orders = snapshot.data ?? const <Order>[];
-          if (orders.isEmpty) {
-            return const Center(child: Text('No orders yet'));
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-            itemCount: orders.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, i) => _OrderCard(
-              order: orders[i],
-              onTap: () => _openDetails(orders[i]),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _openVerify,
+                icon: const Icon(Icons.verified_outlined),
+                label: const Text('Payments to verify'),
+              ),
             ),
-          );
-        },
+          ),
+          Expanded(child: _buildList()),
+        ],
       ),
+    );
+  }
+
+  Widget _buildList() {
+    return FutureBuilder<List<Order>>(
+      future: _orders,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('Could not load orders'));
+        }
+        final orders = snapshot.data ?? const <Order>[];
+        if (orders.isEmpty) {
+          return const Center(child: Text('No orders yet'));
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          itemCount: orders.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, i) => _OrderCard(
+            order: orders[i],
+            onTap: () => _openDetails(orders[i]),
+          ),
+        );
+      },
     );
   }
 }

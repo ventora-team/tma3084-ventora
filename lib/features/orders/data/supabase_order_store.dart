@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/order.dart';
+import '../domain/pending_payment.dart';
 
 /// Reads and writes orders in `public.orders` (FR-01, FR-04, FR-05).
 /// Database statuses are mapped to the app's OrderStatus values.
@@ -15,8 +16,8 @@ class SupabaseOrderStore {
     final rows = await _supabase
         .from('orders')
         .select(
-          'id, order_number, customer_name, channel, pickup_at, status, '
-          'grand_total_sen, allergies',
+          'id, order_number, customer_name, channel, pickup_at, created_at, '
+          'status, grand_total_sen, allergies',
         )
         .neq('status', 'cancelled')
         .order('pickup_at', ascending: true)
@@ -73,12 +74,80 @@ class SupabaseOrderStore {
     return Map<String, dynamic>.from(result as Map);
   }
 
+  /// Moves an order to a database status through set_order_status (FR-04).
+  /// The server checks the allowed steps, the deposit and the balance, and
+  /// writes the history entry. Returns the status now stored.
+  Future<String> setOrderStatus({
+    required int orderId,
+    required String toStatus,
+    String note = '',
+  }) async {
+    final result = await _supabase
+        .rpc(
+          'set_order_status',
+          params: {
+            'p_order_id': orderId,
+            'p_to_status': toStatus,
+            'p_note': note,
+          },
+        )
+        .timeout(const Duration(seconds: 15));
+    return result as String;
+  }
+
+  /// App status to database status, for moving an order to that status.
+  static String statusToDb(OrderStatus status) => switch (status) {
+    OrderStatus.received => 'pending_confirmation',
+    OrderStatus.depositPaid => 'confirmed',
+    OrderStatus.preparing => 'preparing',
+    OrderStatus.ready => 'ready',
+    OrderStatus.collected => 'completed',
+  };
+
+  /// Payments waiting for staff to check in the bank or merchant app (FR-05).
+  Future<List<PendingPayment>> fetchPendingPayments() async {
+    final rows = await _supabase
+        .from('payments')
+        .select(
+          'id, payment_stage, amount_sen, payment_method, '
+          'orders(order_number, customer_name)',
+        )
+        .eq('status', 'pending_verification')
+        .order('id', ascending: true)
+        .timeout(const Duration(seconds: 15));
+    return [
+      for (final row in rows)
+        PendingPayment(
+          id: row['id'] as int,
+          orderNumber:
+              ((row['orders'] as Map?)?['order_number'] as String?) ?? '-',
+          customer:
+              ((row['orders'] as Map?)?['customer_name'] as String?) ??
+              'Walk-in customer',
+          stage: row['payment_stage'] as String,
+          amountSen: (row['amount_sen'] as num).toInt(),
+          method: row['payment_method'] as String,
+        ),
+    ];
+  }
+
+  /// Marks a DuitNow or bank payment as verified (FR-05). Staff only.
+  Future<void> verifyPayment(int paymentId) async {
+    await _supabase
+        .rpc('verify_payment', params: {'p_payment_id': paymentId})
+        .timeout(const Duration(seconds: 15));
+  }
+
   static Order _fromRow(Map<String, dynamic> row) {
     final allergies = (row['allergies'] as String? ?? '').trim();
     return Order(
+      dbId: row['id'] as int?,
       id: (row['order_number'] as String?) ?? '${row['id']}',
       customer: (row['customer_name'] as String?) ?? 'Walk-in customer',
-      pickupDate: DateTime.parse(row['pickup_at'] as String).toLocal(),
+      // Walk-in orders have no pickup time, so show the day they were created.
+      pickupDate: DateTime.parse(
+        (row['pickup_at'] ?? row['created_at']) as String,
+      ).toLocal(),
       total: (row['grand_total_sen'] as num? ?? 0) / 100,
       status: statusFromDb(row['status'] as String),
       channel: _channelLabel(row['channel'] as String),

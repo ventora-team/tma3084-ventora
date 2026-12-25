@@ -1,12 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/session.dart';
+import '../../shop/presentation/halal_logo_screen.dart';
+import '../data/category_store.dart';
 import '../data/menu_repository.dart';
 import '../domain/category_repository.dart';
 import 'manage_categories_dialog.dart';
 import 'menu_item_form_screen.dart';
 
 class MenuScreen extends StatefulWidget {
-  const MenuScreen({super.key});
+  const MenuScreen({super.key, this.categoryStore});
+
+  /// Optional, for tests. Defaults to the Supabase-backed store.
+  final CategoryStore? categoryStore;
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -16,11 +22,21 @@ class _MenuScreenState extends State<MenuScreen> {
   // TODO(OI-xx): design shows a "+Add" chip beside the categories. Meaning not confirmed.
   final _repo = MenuRepository();
   // Declared after _repo, which it uses.
-  late final _categoryRepo = CategoryRepository(menu: _repo);
-  late Future<List<MenuItem>> _items = _repo.fetchItems();
+  late final _categoryRepo = CategoryRepository(
+    menu: _repo,
+    store: widget.categoryStore ?? SupabaseCategoryStore(),
+  );
+  late Future<List<MenuItem>> _items = _load();
   String _filter = 'All';
 
-  void _reload() => setState(() => _items = _repo.fetchItems());
+  // Categories load first, so the filter chips and the item form have them.
+  Future<List<MenuItem>> _load() async {
+    await _categoryRepo.load();
+    if (mounted) setState(() {});
+    return _repo.fetchItems();
+  }
+
+  void _reload() => setState(() => _items = _load());
 
   Future<void> _setAvailable(MenuItem item, bool value) async {
     setState(() => item.available = value);
@@ -48,7 +64,7 @@ class _MenuScreenState extends State<MenuScreen> {
     // The category list and the items' categories may have changed.
     setState(() {
       if (!_categoryRepo.categories.contains(_filter)) _filter = 'All';
-      _items = _repo.fetchItems();
+      _items = _load();
     });
   }
 
@@ -58,6 +74,17 @@ class _MenuScreenState extends State<MenuScreen> {
 
     return Column(
       children: [
+        if (currentRole.value.isManager)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const HalalLogoScreen()),
+              ),
+              icon: const Icon(Icons.verified_outlined),
+              label: const Text('Halal logo'),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
           child: Row(
@@ -80,11 +107,12 @@ class _MenuScreenState extends State<MenuScreen> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Manage categories',
-                icon: const Icon(Icons.tune),
-                onPressed: _manageCategories,
-              ),
+              if (currentRole.value.isManager)
+                IconButton(
+                  tooltip: 'Manage categories',
+                  icon: const Icon(Icons.tune),
+                  onPressed: _manageCategories,
+                ),
             ],
           ),
         ),
@@ -147,7 +175,6 @@ class _MenuCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final stock = item.stock?.toString() ?? '-';
     final price = item.price?.toStringAsFixed(2) ?? '-';
     return Card(
       child: Padding(
@@ -188,11 +215,7 @@ class _MenuCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Row(
-              children: [
-                Expanded(child: _InfoBox(label: 'STOCK: $stock')),
-                const SizedBox(width: 8),
-                Expanded(child: _InfoBox(label: 'PRICE: $price')),
-              ],
+              children: [Expanded(child: _InfoBox(label: 'PRICE: $price'))],
             ),
             Wrap(
               alignment: WrapAlignment.spaceBetween,

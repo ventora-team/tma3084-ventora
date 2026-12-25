@@ -87,3 +87,23 @@ async function load() {
   setProducts(POSTER_MENU);
 }
 load();
+
+// Shop-wide halal logo, shown small in the corner. No logo is fine: the page
+// works without it.
+async function loadHalalLogo() {
+  try {
+    const r = await fetch(
+      SUPABASE_URL + "/rest/v1/shop_settings?select=value&key=eq.halal_logo_path",
+      { headers: { apikey: SUPABASE_ANON_KEY } },
+    );
+    if (!r.ok) return;
+    const [row] = await r.json();
+    if (!row) return;
+    const logo = document.querySelector("#halal-logo");
+    logo.src = SUPABASE_URL + "/storage/v1/object/public/shop-assets/" + row.value;
+    logo.hidden = false;
+  } catch (_) {
+    // Leave the logo hidden.
+  }
+}
+loadHalalLogo();

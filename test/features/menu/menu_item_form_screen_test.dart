@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mawar_cake_house/features/menu/data/category_store.dart';
 import 'package:mawar_cake_house/features/menu/data/menu_repository.dart';
 import 'package:mawar_cake_house/features/menu/presentation/menu_item_form_screen.dart';
 
@@ -9,7 +10,14 @@ void main() {
     t.view.physicalSize = const Size(800, 1400);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(home: MenuItemFormScreen(item: item)));
+    await t.pumpWidget(
+      MaterialApp(
+        home: MenuItemFormScreen(
+          item: item,
+          categoryStore: MemoryCategoryStore(),
+        ),
+      ),
+    );
     await t.pumpAndSettle();
   }
 

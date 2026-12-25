@@ -20,9 +20,13 @@ class Order {
     this.channel = 'WhatsApp',
     this.size = 'Medium',
     this.allergens = const [],
+    this.dbId,
   });
 
   final String id;
+
+  // Database id in public.orders, used for status changes (FR-04).
+  final int? dbId;
   final String customer;
   final DateTime pickupDate;
   final double total;

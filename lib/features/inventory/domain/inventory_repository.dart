@@ -31,63 +31,43 @@ class InventoryBatch {
   bool removed = false;
 }
 
+/// Stores stock batches (FR-07). See data/batch_store.dart for the implementations.
+abstract class BatchStore {
+  /// Every batch, including removed ones, so the activity log can show them.
+  Future<List<InventoryBatch>> fetchAll();
+
+  Future<InventoryBatch> insert({
+    required String productId,
+    required double quantity,
+    required DateTime receivedOn,
+    required DateTime replaceBy,
+  });
+
+  /// Soft delete: the row stays for the activity log.
+  Future<void> markRemoved(String batchId);
+}
+
 /// Stock is the sum of active batches (in date, quantity above zero).
-/// In-memory for now, like MenuRepository. Swap for Supabase later.
+/// Call [load] before reading stock; writes go to the store first.
 class InventoryRepository {
-  InventoryRepository(this._menu);
+  InventoryRepository(this._menu, this._store);
 
   final MenuRepository _menu;
+  final BatchStore _store;
 
-  // Static so the list is shared across screens, like MenuRepository.
-  static final List<InventoryBatch> _batches = _seed();
-  static int _nextBatch = 100;
+  final List<InventoryBatch> _batches = [];
 
   static DateTime today() {
     final n = DateTime.now();
     return DateTime(n.year, n.month, n.day);
   }
 
-  static List<InventoryBatch> _seed() {
-    final t = today();
-    DateTime d(int days) => t.add(Duration(days: days));
-    // Sample data only.
-    return [
-      InventoryBatch(
-        id: 'B1',
-        productId: 'M1',
-        quantity: 3,
-        receivedOn: d(-5),
-        replaceBy: d(2),
-      ),
-      InventoryBatch(
-        id: 'B2',
-        productId: 'M1',
-        quantity: 23,
-        receivedOn: d(0),
-        replaceBy: d(10),
-      ),
-      InventoryBatch(
-        id: 'B3',
-        productId: 'M2',
-        quantity: 2,
-        receivedOn: d(-10),
-        replaceBy: d(-1),
-      ),
-      InventoryBatch(
-        id: 'B4',
-        productId: 'M2',
-        quantity: 12,
-        receivedOn: d(0),
-        replaceBy: d(20),
-      ),
-      InventoryBatch(
-        id: 'B5',
-        productId: 'M3',
-        quantity: 0,
-        receivedOn: d(-3),
-        replaceBy: d(6),
-      ),
-    ];
+  /// Loads every batch from the store into memory.
+  Future<void> load() async {
+    final loaded = await _store.fetchAll();
+    _batches
+      ..clear()
+      ..addAll(loaded);
   }
 
   Future<List<MenuItem>> fetchProducts() => _menu.fetchItems();
@@ -135,19 +115,18 @@ class InventoryRepository {
         'Replace-by must be on or after the received date.',
       );
     }
-    _batches.add(
-      InventoryBatch(
-        id: 'B${_nextBatch++}',
-        productId: productId,
-        quantity: quantity,
-        receivedOn: receivedOn,
-        replaceBy: replaceBy,
-      ),
+    final batch = await _store.insert(
+      productId: productId,
+      quantity: quantity,
+      receivedOn: receivedOn,
+      replaceBy: replaceBy,
     );
+    _batches.add(batch);
   }
 
   /// Soft delete: the row stays for the activity log.
   Future<void> removeBatch(String batchId) async {
+    await _store.markRemoved(batchId);
     for (final b in _batches) {
       if (b.id == batchId) b.removed = true;
     }
