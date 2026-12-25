@@ -234,6 +234,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               onPressed: _checkingPoints ? null : _checkPoints,
               child: const Text('Check points'),
             ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: _pointsBalance == null
+                  ? null
+                  : () => setState(() => _points.text = '$_pointsBalance'),
+              child: const Text('Use all points'),
+            ),
           ],
         ),
         if (l != null)
