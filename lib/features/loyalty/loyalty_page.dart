@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'malaysian_phone.dart';
 
 class LoyaltyPage extends StatefulWidget {
   const LoyaltyPage({super.key});
@@ -33,7 +34,8 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
 
   // SAVE OR UPDATE CUSTOMER CONSENT
   Future<void> _saveConsent(bool consent) async {
-    final phone = _phoneController.text.trim();
+    final phone = canonicalMalaysianPhone(_phoneController.text);
+    if (phone == null) return;
 
     setState(() => _isSavingConsent = true);
 
@@ -73,19 +75,23 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
 
   // SEARCH CUSTOMER FROM SUPABASE
   Future<void> _findCustomer() async {
-    final phone = _phoneController.text.trim();
+    final typed = _phoneController.text.trim();
 
-    if (phone.isEmpty) {
+    if (typed.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a phone number.')),
       );
       return;
     }
 
-    if (!RegExp(r'^01[0-9]{8,9}$').hasMatch(phone)) {
+    // Accepts 0..., +60... or 60...; all are searched in the one stored form.
+    final phone = canonicalMalaysianPhone(typed);
+    if (phone == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter a valid Malaysian mobile number.'),
+          content: Text(
+            'Enter a valid Malaysian mobile number, such as 0192684698 or +60192684698.',
+          ),
         ),
       );
       return;
