@@ -55,6 +55,30 @@ class SupabaseOrderStore {
     return (result as Map)['order_id'] as int;
   }
 
+  /// Walk-in quick sale: one server call creates the order, records the full cash
+  /// payment and marks it Collected (create_walk_in_sale).
+  Future<int> createWalkInSale({
+    required String customerName,
+    required String customerPhone,
+    required String allergies,
+    required List<Map<String, int>> items,
+    int? voucherId,
+  }) async {
+    final result = await _supabase
+        .rpc(
+          'create_walk_in_sale',
+          params: {
+            'p_customer_name': customerName,
+            'p_customer_phone': customerPhone,
+            'p_allergies': allergies,
+            'p_items': items,
+            'p_voucher_id': voucherId,
+          },
+        )
+        .timeout(const Duration(seconds: 20));
+    return (result as Map)['order_id'] as int;
+  }
+
   /// Vouchers that can be used today, for the New order dropdown (FR-10).
   Future<List<Map<String, dynamic>>> fetchActiveVouchers() async {
     final rows = await _supabase

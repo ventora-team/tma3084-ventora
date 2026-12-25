@@ -209,7 +209,43 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Walk-in paid in cash in full: one tap completes the sale (see create_walk_in_sale).
+  bool get _isQuickSale =>
+      _isWalkIn && _effectivePayMode == 'full' && _payMethod == 'cash';
+
+  String get _allergiesText => _allergens
+      .map((a) => a == 'Other' ? 'Other: ${_other.text.trim()}' : a)
+      .join(', ');
+
+  Future<void> _confirmQuickSale() async {
+    setState(() => _saving = true);
+    try {
+      await _store.createWalkInSale(
+        customerName: _customer.text.trim(),
+        customerPhone: _phone.text.trim(),
+        allergies: _allergiesText,
+        voucherId: _voucher?['id'] as int?,
+        items: [
+          for (final l in _lines)
+            {
+              'product_id': int.parse(l.product.id),
+              'size_id': l.product.sizeId!,
+              'quantity': l.quantity,
+            },
+        ],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _snack('Could not complete the sale: $e');
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
+  }
+
   Future<void> _confirm() async {
+    if (_isQuickSale) return _confirmQuickSale();
     setState(() => _saving = true);
     final allergies = _allergens
         .map((a) => a == 'Other' ? 'Other: ${_other.text.trim()}' : a)
@@ -459,7 +495,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             ),
           FilledButton(
             onPressed: missing == null && !_saving ? _confirm : null,
-            child: const Text('Confirm order'),
+            child: Text(_isQuickSale ? 'Confirm and collect' : 'Confirm order'),
           ),
         ],
       ),
