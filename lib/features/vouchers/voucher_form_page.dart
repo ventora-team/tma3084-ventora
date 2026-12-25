@@ -180,6 +180,10 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: background,
+      appBar: AppBar(
+        backgroundColor: panel,
+        title: Text(widget.voucher == null ? 'New voucher' : 'Edit voucher'),
+      ),
       body: LayoutBuilder(
         builder: (context, constraints) {
           final isMobile = constraints.maxWidth < 650;
