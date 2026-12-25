@@ -36,6 +36,7 @@ class SupabaseOrderStore {
     required String allergies,
     required List<Map<String, int>> items,
     int? voucherId,
+    int points = 0,
   }) async {
     final result = await _supabase
         .rpc(
@@ -49,6 +50,7 @@ class SupabaseOrderStore {
             'p_notes': '',
             'p_items': items,
             'p_voucher_id': voucherId,
+            'p_points': points,
           },
         )
         .timeout(const Duration(seconds: 15));
@@ -63,6 +65,7 @@ class SupabaseOrderStore {
     required String allergies,
     required List<Map<String, int>> items,
     int? voucherId,
+    int points = 0,
   }) async {
     final result = await _supabase
         .rpc(
@@ -73,10 +76,19 @@ class SupabaseOrderStore {
             'p_allergies': allergies,
             'p_items': items,
             'p_voucher_id': voucherId,
+            'p_points': points,
           },
         )
         .timeout(const Duration(seconds: 20));
     return (result as Map)['order_id'] as int;
+  }
+
+  /// Staff points lookup (FR-09): name, balance and whether they can redeem.
+  Future<Map<String, dynamic>> lookupPoints(String phone) async {
+    final result = await _supabase
+        .rpc('points_lookup', params: {'p_phone': phone})
+        .timeout(const Duration(seconds: 15));
+    return Map<String, dynamic>.from(result as Map);
   }
 
   /// Vouchers that can be used today, for the New order dropdown (FR-10).

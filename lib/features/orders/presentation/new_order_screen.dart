@@ -49,6 +49,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   final _phone = TextEditingController();
   final _other = TextEditingController();
   Map<String, dynamic>? _voucher;
+  final _points = TextEditingController();
+  Map<String, dynamic>? _loyalty;
+  bool _checkingPoints = false;
 
   /// Available products that have a standard size price.
   List<MenuItem> _products = const [];
@@ -75,6 +78,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   void dispose() {
     _customer.dispose();
     _phone.dispose();
+    _points.dispose();
     _other.dispose();
     super.dispose();
   }
@@ -117,6 +121,17 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     return discount > subtotal ? subtotal : discount;
   }
 
+  /// Points typed by staff (FR-09).
+  int get _pointsRequested => int.tryParse(_points.text.trim()) ?? 0;
+
+  /// Points applied: the request capped at 10% of the grand total (1 point = RM 0.10).
+  int get _pointsApplied {
+    final t = _totals;
+    if (t == null) return 0;
+    final cap = t.grandTotalSen ~/ 100;
+    return _pointsRequested < cap ? _pointsRequested : cap;
+  }
+
   /// Same rules as the server: net after voucher, SST on net, deposit on grand total.
   /// Null until there is at least one item (OrderTotals needs a subtotal above zero).
   OrderTotals? get _totals => _subtotalSen > 0
@@ -152,6 +167,12 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         return 'Phone number (needed for a pickup after today)';
       }
     }
+    if (_pointsRequested > 0 && _phone.text.trim().isEmpty) {
+      return 'Phone number (needed to use points)';
+    }
+    if (_pointsRequested > 0 && _pointsRequested < 100) {
+      return 'At least 100 points to use points';
+    }
     if (_lines.isEmpty) return 'At least one item';
     if (!_allergyAnswered) return 'Allergy answer';
     return null;
@@ -172,6 +193,65 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         }
       }
     });
+  }
+
+  /// Points customer (FR-09): staff check the +60 phone, then type the points to use.
+  Widget _buildPointsField() {
+    final l = _loyalty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _points,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Points to use (optional)',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: _checkingPoints ? null : _checkPoints,
+              child: const Text('Check points'),
+            ),
+          ],
+        ),
+        if (l != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_loyaltySummary(l)),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _checkPoints() async {
+    setState(() => _checkingPoints = true);
+    try {
+      final result = await _store.lookupPoints(_phone.text.trim());
+      if (!mounted) return;
+      setState(() => _loyalty = result);
+    } catch (e) {
+      if (!mounted) return;
+      _snack('Could not check points: $e');
+    } finally {
+      if (mounted) setState(() => _checkingPoints = false);
+    }
+  }
+
+  String _loyaltySummary(Map<String, dynamic> l) {
+    if (l['found'] != true) {
+      return 'No order on record for this phone number, so points cannot be used.';
+    }
+    final name = (l['name'] as String?) ?? '';
+    final balance = (l['balance'] as num?)?.toInt() ?? 0;
+    final canRedeem = l['can_redeem'] == true;
+    return '${name.isEmpty ? 'Customer' : name} · $balance points · '
+        '${canRedeem ? 'can use points' : 'needs at least 100 points to use'}';
   }
 
   Future<void> _pickDateTime() async {
@@ -227,6 +307,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         customerPhone: _phone.text.trim(),
         allergies: _allergiesText,
         voucherId: _voucher?['id'] as int?,
+        points: _pointsApplied,
         items: [
           for (final l in _lines)
             {
@@ -260,6 +341,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         voucherId: _voucher?['id'] as int?,
         customerPhone: _phone.text.trim(),
         channel: _dbChannel(_channel),
+        points: _pointsApplied,
         // Walk-in with no pickup time: the server uses now.
         pickupAt: _pickup,
         allergies: allergies,
@@ -392,6 +474,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           const SizedBox(height: 12),
           _buildVoucherField(),
           const SizedBox(height: 16),
+          _buildPointsField(),
+          const SizedBox(height: 16),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -403,6 +487,15 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   _sumRow('SST (${totals?.sstPercent ?? 6}%)', totals?.sstSen),
                   const Divider(height: 20),
                   _sumRow('Grand total', totals?.grandTotalSen, bold: true),
+                  if (_pointsApplied > 0) ...[
+                    _sumRow('Points used ($_pointsApplied pts)', _pointsApplied * 10),
+                    _sumRow(
+                      'To pay',
+                      totals == null
+                          ? null
+                          : totals.grandTotalSen - _pointsApplied * 10,
+                    ),
+                  ],
                   if (mode == 'deposit') ...[
                     const SizedBox(height: 8),
                     _sumRow('Deposit (30%)', totals?.depositSen),
@@ -410,7 +503,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                       'Balance',
                       totals == null
                           ? null
-                          : totals.grandTotalSen - totals.depositSen,
+                          : totals.grandTotalSen - totals.depositSen - _pointsApplied * 10,
                     ),
                   ],
                   const SizedBox(height: 8),
