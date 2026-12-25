@@ -109,7 +109,9 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
           .showSnackBar(const SnackBar(content: Text('Enter a valid price.')));
       return;
     }
-    final pointsValue = int.tryParse(_points.text.trim().isEmpty ? '0' : _points.text.trim());
+    final pointsValue = int.tryParse(
+      _points.text.trim().isEmpty ? '0' : _points.text.trim(),
+    );
     if (pointsValue == null || pointsValue < 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter whole points, 0 or more.')),
