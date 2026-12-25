@@ -38,8 +38,10 @@ create index if not exists points_holds_order_idx on public.points_holds (order_
 
 alter table public.points_lots enable row level security;
 alter table public.points_holds enable row level security;
+drop policy if exists "staff read points lots" on public.points_lots;
 create policy "staff read points lots" on public.points_lots
   for select to authenticated using (public.is_staff());
+drop policy if exists "staff read points holds" on public.points_holds;
 create policy "staff read points holds" on public.points_holds
   for select to authenticated using (public.is_staff());
 revoke all on public.points_lots, public.points_holds from anon;
