@@ -5,6 +5,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/supabase_order_store.dart';
 import '../domain/order.dart';
 import 'new_order_screen.dart';
+import 'dart:typed_data';
+import 'package:printing/printing.dart';
+
+import '../../receipts/receipt_pdf.dart';
 
 class OrderDetailsScreen extends StatefulWidget {
   const OrderDetailsScreen({super.key, required this.order, this.store});
@@ -29,6 +33,42 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     final i = OrderStatus.values.indexOf(o.status);
     return i < OrderStatus.values.length - 1 ? OrderStatus.values[i + 1] : null;
   }
+
+  Future<Uint8List?> _receiptBytes() async {
+    final id = o.dbId;
+    if (id == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This order is not saved yet.')),
+      );
+      return null;
+    }
+    try {
+      return await buildReceiptPdf(await _store.fetchReceipt(id));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not make the receipt: $e')),
+        );
+      }
+      return null;
+    }
+  }
+
+  /// Opens the receipt in the preview, where staff can print it.
+  Future<void> _previewReceipt() async {
+    final bytes = await _receiptBytes();
+    if (bytes == null) return;
+    await Printing.layoutPdf(onLayout: (_) async => bytes, name: _receiptName);
+  }
+
+  /// Saves the receipt as a PDF through the device's save or share option.
+  Future<void> _downloadReceipt() async {
+    final bytes = await _receiptBytes();
+    if (bytes == null) return;
+    await Printing.sharePdf(bytes: bytes, filename: _receiptName);
+  }
+
+  String get _receiptName => 'receipt-${o.dbId ?? o.id}.pdf';
 
   /// Saves a status change to the database (FR-04). The screen only changes
   /// after the database accepts it; rule errors from the server are shown.
@@ -261,6 +301,28 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 12),
+          Text('Receipt', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _previewReceipt,
+                  icon: const Icon(Icons.receipt_long),
+                  label: const Text('Preview receipt'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _downloadReceipt,
+                  icon: const Icon(Icons.download),
+                  label: const Text('Download PDF'),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           Card(
