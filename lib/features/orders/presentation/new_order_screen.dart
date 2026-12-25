@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../menu/data/menu_repository.dart';
 import '../../menu/data/supabase_menu_store.dart';
 import '../data/supabase_order_store.dart';
+import '../domain/money.dart';
 import '../domain/order_rules.dart';
 
 // Channels from the client meeting notes (15 Oct). Grab is stored as 'other'.
@@ -109,13 +110,19 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     final subtotal = _subtotalSen;
     final amount = (v['discount_amount'] as num).toDouble();
     final discount = v['discount_kind'] == 'percent'
-        ? (subtotal * amount / 100).round()
+        ? roundHalfUp((subtotal * amount).round(), 100)
         : (amount * 100).round();
     return discount > subtotal ? subtotal : discount;
   }
 
-  /// Estimate only. The server prices the order and calculates the final total.
-  double get _estimate => (_subtotalSen - _voucherDiscountSen) / 100;
+  /// Same rules as the server: net after voucher, SST on net, deposit on grand total.
+  /// Null until there is at least one item (OrderTotals needs a subtotal above zero).
+  OrderTotals? get _totals => _subtotalSen > 0
+      ? OrderTotals.calculate(
+          subtotalSen: _subtotalSen,
+          voucherDiscountSen: _voucherDiscountSen,
+        )
+      : null;
 
   bool get _allergyAnswered => allergyAnswered(_allergens, _other.text);
 
@@ -176,7 +183,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     if (date == null || !mounted) return;
     final time = await showTimePicker(
       context: context,
-      initialTime: const TimeOfDay(hour: 10, minute: 0),
+      initialTime: TimeOfDay.fromDateTime(_pickup ?? DateTime.now()),
     );
     if (time == null || !mounted) return;
     setState(() {
@@ -256,9 +263,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = _estimate;
-    final deposit = depositOf(t);
-    final balance = balanceOf(t);
+    final totals = _totals;
     final theme = Theme.of(context);
     final p = _pickup;
     final missing = _missingInfo;
@@ -296,7 +301,17 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 DropdownMenuItem(value: c, child: Text(c)),
             ],
             onChanged: (v) {
-              if (v != null) setState(() => _channel = v);
+              if (v == null) return;
+              setState(() {
+                final wasWalkIn = _isWalkIn;
+                _channel = v;
+                // Walk-in: collection defaults to now, so staff need not set it.
+                if (_isWalkIn) {
+                  _pickup = DateTime.now();
+                } else if (wasWalkIn) {
+                  _pickup = null;
+                }
+              });
             },
           ),
           const SizedBox(height: 12),
@@ -333,27 +348,33 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               label: const Text('Add item'),
             ),
           ],
-          _buildVoucherField(),
           const SizedBox(height: 12),
+          _buildVoucherField(),
+          const SizedBox(height: 16),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  _sumRow('Estimated total', _lines.isEmpty ? null : t),
+                  _sumRow('Subtotal', totals?.subtotalSen),
                   if (_voucherDiscountSen > 0)
-                    _sumRow('Voucher discount', _voucherDiscountSen / 100),
-                  if (mode == 'deposit')
-                    _sumRow('Deposit (30%)', _lines.isEmpty ? null : deposit),
-                  _sumRow(
-                    mode == 'deposit' ? 'Balance' : 'To pay',
-                    _lines.isEmpty ? null : (mode == 'deposit' ? balance : t),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 4),
-                    child: Text(
-                      'Estimate only. The server calculates the final total, including SST, when the order is saved.',
+                    _sumRow('Less voucher', _voucherDiscountSen),
+                  _sumRow('SST (${totals?.sstPercent ?? 6}%)', totals?.sstSen),
+                  const Divider(height: 20),
+                  _sumRow('Grand total', totals?.grandTotalSen, bold: true),
+                  if (mode == 'deposit') ...[
+                    const SizedBox(height: 8),
+                    _sumRow('Deposit (30%)', totals?.depositSen),
+                    _sumRow(
+                      'Balance',
+                      totals == null
+                          ? null
+                          : totals.grandTotalSen - totals.depositSen,
                     ),
+                  ],
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Estimate. The server calculates the final total when the order is saved.',
                   ),
                 ],
               ),
@@ -503,7 +524,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       builder: (context, snapshot) {
         final vouchers = snapshot.data ?? const <Map<String, dynamic>>[];
         return Padding(
-          padding: const EdgeInsets.only(top: 12),
+          padding: EdgeInsets.zero,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -560,14 +581,18 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     return '${v['code']} · $value · $scope';
   }
 
-  Widget _sumRow(String label, double? value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label),
-        Text(value == null ? '—' : 'RM ${value.toStringAsFixed(2)}'),
-      ],
-    ),
-  );
+  /// One summary line. [sen] is in sen; null shows a dash until items are added.
+  Widget _sumRow(String label, int? sen, {bool bold = false}) {
+    final style = bold ? const TextStyle(fontWeight: FontWeight.bold) : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: style),
+          Text(sen == null ? '—' : formatRinggit(sen), style: style),
+        ],
+      ),
+    );
+  }
 }
