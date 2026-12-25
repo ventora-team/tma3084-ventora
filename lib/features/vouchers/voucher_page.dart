@@ -47,7 +47,9 @@ class _VoucherPageState extends State<VoucherPage> {
     try {
       final response = await _supabase
           .from('vouchers')
-          .select('*, voucher_products(product_id), voucher_categories(category)')
+          .select(
+            '*, voucher_products(product_id), voucher_categories(category)',
+          )
           .order('id', ascending: false);
 
       final loadedVouchers = (response as List).map((row) {
@@ -181,7 +183,7 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
-                    content: Text(
+          content: Text(
             voucher.id == null
                 ? 'Voucher added successfully.'
                 : 'Voucher updated successfully.',
@@ -195,7 +197,10 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
-                    content: Text('Unable to save voucher: $error', style: const TextStyle(color: Colors.white)),
+          content: Text(
+            'Unable to save voucher: $error',
+            style: const TextStyle(color: Colors.white),
+          ),
         ),
       );
     }
@@ -261,7 +266,10 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
-                    content: Text('Voucher status changed to $newStatus.', style: const TextStyle(color: Colors.white)),
+          content: Text(
+            'Voucher status changed to $newStatus.',
+            style: const TextStyle(color: Colors.white),
+          ),
         ),
       );
     } catch (error) {
@@ -270,7 +278,10 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
-                    content: Text('Unable to change voucher status: $error', style: const TextStyle(color: Colors.white)),
+          content: Text(
+            'Unable to change voucher status: $error',
+            style: const TextStyle(color: Colors.white),
+          ),
         ),
       );
     }

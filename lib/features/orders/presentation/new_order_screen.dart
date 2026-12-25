@@ -42,8 +42,8 @@ class NewOrderScreen extends StatefulWidget {
 
 class _NewOrderScreenState extends State<NewOrderScreen> {
   final _store = SupabaseOrderStore();
-  late final Future<List<Map<String, dynamic>>> _vouchersFuture =
-      _store.fetchActiveVouchers();
+  late final Future<List<Map<String, dynamic>>> _vouchersFuture = _store
+      .fetchActiveVouchers();
   final _menu = SupabaseMenuStore();
   final _customer = TextEditingController();
   final _phone = TextEditingController();
@@ -533,7 +533,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 isExpanded: true,
                 decoration: InputDecoration(
                   labelText: 'Voucher',
-                  helperText: snapshot.connectionState == ConnectionState.waiting
+                  helperText:
+                      snapshot.connectionState == ConnectionState.waiting
                       ? 'Loading vouchers…'
                       : null,
                 ),
