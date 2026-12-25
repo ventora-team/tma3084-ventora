@@ -344,8 +344,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 // Walk-in: collection defaults to now, so staff need not set it.
                 if (_isWalkIn) {
                   _pickup = DateTime.now();
+                  // Walk-in sales are paid at the counter, so default to full payment.
+                  _payMode = 'full';
                 } else if (wasWalkIn) {
                   _pickup = null;
+                  _payMode = 'none';
                 }
               });
             },
