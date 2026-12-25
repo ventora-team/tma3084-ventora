@@ -47,7 +47,7 @@ class _VoucherPageState extends State<VoucherPage> {
     try {
       final response = await _supabase
           .from('vouchers')
-          .select('*, voucher_products(product_id)')
+          .select('*, voucher_products(product_id), voucher_categories(category)')
           .order('id', ascending: false);
 
       final loadedVouchers = (response as List).map((row) {
@@ -64,11 +64,12 @@ class _VoucherPageState extends State<VoucherPage> {
           id: (data['id'] as num).toInt(),
           code: data['code'].toString(),
           discount: data['discount_amount'].toString(),
-          points: data['points_cost'].toString(),
           startDate: _formatDate(data['start_date'].toString()),
           endDate: _formatDate(data['end_date'].toString()),
-          terms: data['terms']?.toString() ?? '',
-          coveredProducts: appliesToAll ? 'All products' : 'Selected products',
+          isPercent: data['discount_kind'] == 'percent',
+          categories: ((data['voucher_categories'] as List<dynamic>?) ?? [])
+              .map((row) => row['category'].toString())
+              .toList(),
           status: data['status'].toString(),
           expiresAt: data['expires_at'] == null
               ? null
@@ -160,14 +161,14 @@ class _VoucherPageState extends State<VoucherPage> {
           'p_voucher_id': voucher.id,
           'p_code': voucher.code,
           'p_discount_amount': double.parse(voucher.discount),
-          'p_points_cost': int.parse(voucher.points),
+          'p_discount_kind': voucher.isPercent ? 'percent' : 'fixed',
           'p_start_date': _toDatabaseDate(voucher.startDate),
           'p_end_date': _toDatabaseDate(voucher.endDate),
           'p_expires_at': _toDatabaseExpiry(voucher.endDate),
-          'p_terms': voucher.terms.isEmpty ? null : voucher.terms,
           'p_status': voucher.status,
           'p_applies_to_all_products': voucher.appliesToAllProducts,
           'p_product_ids': voucher.productIds,
+          'p_category_names': voucher.categories,
         },
       );
 
@@ -442,8 +443,7 @@ class _VoucherPageState extends State<VoucherPage> {
           ),
           const SizedBox(height: 5),
           Text(
-            'Costs ${voucher.points} points. '
-            'Covers ${voucher.coveredProducts}. Works with points',
+            'Covers ${voucher.coveredLabel}.',
             style: const TextStyle(fontSize: 11, color: Colors.white70),
           ),
           const SizedBox(height: 10),

@@ -24,8 +24,7 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
 
   late final TextEditingController _codeController;
   late final TextEditingController _discountController;
-  late final TextEditingController _pointsController;
-  late final TextEditingController _termsController;
+  bool _isPercent = false;
 
   late Future<List<Map<String, dynamic>>> _productsFuture;
 
@@ -33,7 +32,10 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
   DateTime? _endDate;
 
   bool _appliesToAllProducts = true;
+  bool _appliesToCategories = false;
   final Set<int> _selectedProductIds = {};
+  final Set<String> _selectedCategories = {};
+  late Future<List<String>> _categoriesFuture;
 
   bool get _isEditing => widget.voucher != null;
 
@@ -45,16 +47,18 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
 
     _codeController = TextEditingController(text: voucher?.code ?? '');
     _discountController = TextEditingController(text: voucher?.discount ?? '');
-    _pointsController = TextEditingController(text: voucher?.points ?? '');
-    _termsController = TextEditingController(text: voucher?.terms ?? '');
 
     _startDate = _parseDate(voucher?.startDate);
     _endDate = _parseDate(voucher?.endDate);
 
     _appliesToAllProducts = voucher?.appliesToAllProducts ?? true;
     _selectedProductIds.addAll(voucher?.productIds ?? []);
+    _isPercent = voucher?.isPercent ?? false;
+    _appliesToCategories = voucher?.categories.isNotEmpty ?? false;
+    _selectedCategories.addAll(voucher?.categories ?? []);
 
     _productsFuture = _loadProducts();
+    _categoriesFuture = _loadCategories();
   }
 
   // LOAD PRODUCTS FROM SUPABASE
@@ -136,8 +140,25 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
       return;
     }
 
-    if (!_appliesToAllProducts && _selectedProductIds.isEmpty) {
+    if (!_appliesToAllProducts &&
+        !_appliesToCategories &&
+        _selectedProductIds.isEmpty) {
       _showMessage('Please select at least one product.');
+      return;
+    }
+
+    if (_appliesToCategories && _selectedCategories.isEmpty) {
+      _showMessage('Please select at least one category.');
+      return;
+    }
+
+    final amount = double.tryParse(_discountController.text.trim());
+    if (amount == null || amount <= 0) {
+      _showMessage('Enter a valid discount amount.');
+      return;
+    }
+    if (_isPercent && amount > 100) {
+      _showMessage('A percentage discount must be between 1 and 100.');
       return;
     }
 
@@ -147,16 +168,15 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
         id: widget.voucher?.id,
         code: _codeController.text.trim(),
         discount: _discountController.text.trim(),
-        points: _pointsController.text.trim(),
+        isPercent: _isPercent,
         startDate: _formatDate(_startDate!),
         endDate: _formatDate(_endDate!),
-        terms: _termsController.text.trim(),
-        coveredProducts: _appliesToAllProducts
-            ? 'All products'
-            : 'Selected products',
         status: widget.voucher?.status ?? 'Active',
         appliesToAllProducts: _appliesToAllProducts,
-        productIds: _appliesToAllProducts ? [] : _selectedProductIds.toList(),
+        productIds: _appliesToAllProducts || _appliesToCategories
+            ? []
+            : _selectedProductIds.toList(),
+        categories: _appliesToCategories ? _selectedCategories.toList() : [],
       ),
     );
   }
@@ -170,8 +190,6 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
   void dispose() {
     _codeController.dispose();
     _discountController.dispose();
-    _pointsController.dispose();
-    _termsController.dispose();
     super.dispose();
   }
 
@@ -234,25 +252,14 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
                                   hint: 'Enter Voucher Name',
                                 ),
                                 _buildDiscountField(),
-                                _buildField(
-                                  'POINTS COST',
-                                  _pointsController,
-                                  hint: '0',
-                                  isNumber: true,
-                                  isInteger: true,
-                                ),
                                 const SizedBox(height: 5),
                                 _buildDateFields(isMobile),
-                                _buildField(
-                                  'VOUCHER TERMS',
-                                  _termsController,
-                                  hint: 'Enter voucher terms',
-                                  required: false,
-                                ),
                                 const SizedBox(height: 8),
                                 _buildLabel('COVERED PRODUCTS'),
                                 _buildProductOptions(),
-                                if (!_appliesToAllProducts)
+                                if (_appliesToCategories)
+                                  _buildCategorySelection()
+                                else if (!_appliesToAllProducts)
                                   _buildProductSelection(),
                                 const SizedBox(height: 30),
                                 SizedBox(
@@ -293,20 +300,38 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
   }
 
   // ALL PRODUCTS OR SELECTED PRODUCTS
+  // Categories from the menu (FR-10: vouchers can cover whole categories)
+  Future<List<String>> _loadCategories() async {
+    final response = await Supabase.instance.client
+        .from('menu_categories')
+        .select('name')
+        .order('sort_order');
+
+    return [for (final row in response) row['name'] as String];
+  }
+
   Widget _buildProductOptions() {
+    final scope = _appliesToAllProducts
+        ? 'All products'
+        : _appliesToCategories
+        ? 'Selected categories'
+        : 'Selected products';
+
     return DropdownButtonFormField<String>(
-      initialValue: _appliesToAllProducts
-          ? 'All products'
-          : 'Selected products',
+      initialValue: scope,
       isExpanded: true,
       dropdownColor: panel,
       style: const TextStyle(color: Colors.white, fontSize: 11),
-      decoration: _inputDecoration('Select eligible products'),
+      decoration: _inputDecoration('Select eligible items'),
       items: const [
         DropdownMenuItem(value: 'All products', child: Text('All products')),
         DropdownMenuItem(
           value: 'Selected products',
           child: Text('Selected products'),
+        ),
+        DropdownMenuItem(
+          value: 'Selected categories',
+          child: Text('Selected categories'),
         ),
       ],
       onChanged: (value) {
@@ -314,11 +339,80 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
 
         setState(() {
           _appliesToAllProducts = value == 'All products';
+          _appliesToCategories = value == 'Selected categories';
 
           if (_appliesToAllProducts) {
             _selectedProductIds.clear();
+            _selectedCategories.clear();
           }
         });
+      },
+    );
+  }
+
+  // CATEGORY CHECKBOXES
+  Widget _buildCategorySelection() {
+    return FutureBuilder<List<String>>(
+      future: _categoriesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(12),
+            child: Center(child: CircularProgressIndicator(color: pink)),
+          );
+        }
+
+        final categories = snapshot.data ?? [];
+
+        return Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: dark,
+            border: Border.all(color: border),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'SELECT CATEGORIES',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 5),
+              ...categories.map((name) {
+                return Material(
+                  color: dark,
+                  child: CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    activeColor: pink,
+                    checkColor: Colors.black,
+                    title: Text(
+                      name,
+                      style: const TextStyle(fontSize: 11, color: Colors.white),
+                    ),
+                    value: _selectedCategories.contains(name),
+                    onChanged: (checked) {
+                      setState(() {
+                        if (checked == true) {
+                          _selectedCategories.add(name);
+                        } else {
+                          _selectedCategories.remove(name);
+                        }
+                      });
+                    },
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
       },
     );
   }
@@ -438,38 +532,40 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
           );
   }
 
-  // DISCOUNT FIELD
+  // DISCOUNT FIELD (RM or percent)
   Widget _buildDiscountField() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildLabel('DISCOUNT AMOUNT (RM)'),
+          _buildLabel('DISCOUNT'),
+          Row(
+            children: [
+              ChoiceChip(
+                label: const Text('RM'),
+                selected: !_isPercent,
+                onSelected: (_) => setState(() => _isPercent = false),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('%'),
+                selected: _isPercent,
+                onSelected: (_) => setState(() => _isPercent = true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
           TextFormField(
             controller: _discountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'This field is required';
-              }
-
-              final amount = double.tryParse(value.trim());
-
-              if (amount == null || amount <= 0) {
-                return 'Enter a valid amount';
-              }
-
-              return null;
-            },
-            decoration: _inputDecoration('0.00'),
+            decoration: _inputDecoration(_isPercent ? 'e.g. 10' : '0.00'),
             style: const TextStyle(fontSize: 11, color: Colors.white),
           ),
         ],
       ),
     );
   }
-
   // GENERAL FORM FIELD
   Widget _buildField(
     String label,
