@@ -181,11 +181,11 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
-          contentTextStyle: const TextStyle(color: Colors.white),
-          content: Text(
+                    content: Text(
             voucher.id == null
                 ? 'Voucher added successfully.'
                 : 'Voucher updated successfully.',
+            style: const TextStyle(color: Colors.white),
           ),
         ),
       );
@@ -195,8 +195,7 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
-          contentTextStyle: const TextStyle(color: Colors.white),
-          content: Text('Unable to save voucher: $error'),
+                    content: Text('Unable to save voucher: $error', style: const TextStyle(color: Colors.white)),
         ),
       );
     }
@@ -262,8 +261,7 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
-          contentTextStyle: const TextStyle(color: Colors.white),
-          content: Text('Voucher status changed to $newStatus.'),
+                    content: Text('Voucher status changed to $newStatus.', style: const TextStyle(color: Colors.white)),
         ),
       );
     } catch (error) {
@@ -272,8 +270,7 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
-          contentTextStyle: const TextStyle(color: Colors.white),
-          content: Text('Unable to change voucher status: $error'),
+                    content: Text('Unable to change voucher status: $error', style: const TextStyle(color: Colors.white)),
         ),
       );
     }
