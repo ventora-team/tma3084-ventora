@@ -488,7 +488,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   const Divider(height: 20),
                   _sumRow('Grand total', totals?.grandTotalSen, bold: true),
                   if (_pointsApplied > 0) ...[
-                    _sumRow('Points used ($_pointsApplied pts)', _pointsApplied * 10),
+                    _sumRow(
+                      'Points used ($_pointsApplied pts)',
+                      _pointsApplied * 10,
+                    ),
                     _sumRow(
                       'To pay',
                       totals == null
@@ -503,7 +506,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                       'Balance',
                       totals == null
                           ? null
-                          : totals.grandTotalSen - totals.depositSen - _pointsApplied * 10,
+                          : totals.grandTotalSen -
+                                totals.depositSen -
+                                _pointsApplied * 10,
                     ),
                   ],
                   const SizedBox(height: 8),
