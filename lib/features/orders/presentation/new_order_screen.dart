@@ -124,12 +124,21 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   /// Points typed by staff (FR-09).
   int get _pointsRequested => int.tryParse(_points.text.trim()) ?? 0;
 
-  /// Points applied: the request capped at 10% of the grand total (1 point = RM 0.10).
+  /// Points the customer has, from the last check (null until checked).
+  int? get _pointsBalance => _loyalty?['found'] == true
+      ? (_loyalty?['balance'] as num?)?.toInt() ?? 0
+      : null;
+
+  /// Points applied: the request, capped at the balance and at 10% of the grand total.
   int get _pointsApplied {
     final t = _totals;
     if (t == null) return 0;
     final cap = t.grandTotalSen ~/ 100;
-    return _pointsRequested < cap ? _pointsRequested : cap;
+    final balance = _pointsBalance ?? 0;
+    var applied = _pointsRequested;
+    if (applied > cap) applied = cap;
+    if (applied > balance) applied = balance;
+    return applied < 0 ? 0 : applied;
   }
 
   /// Same rules as the server: net after voucher, SST on net, deposit on grand total.
@@ -170,8 +179,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     if (_pointsRequested > 0 && _phone.text.trim().isEmpty) {
       return 'Phone number (needed to use points)';
     }
-    if (_pointsRequested > 0 && _pointsRequested < 100) {
-      return 'At least 100 points to use points';
+    if (_pointsRequested > 0 && _pointsBalance == null) {
+      return "Check the customer's points first";
+    }
+    if (_pointsRequested > 0 && _pointsApplied < 100) {
+      return 'At least 100 points can be used for this order';
     }
     if (_lines.isEmpty) return 'At least one item';
     if (!_allergyAnswered) return 'Allergy answer';
@@ -207,8 +219,12 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               child: TextField(
                 controller: _points,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Points to use (optional)',
+                  helperText: _pointsRequested > _pointsApplied
+                      ? 'Only $_pointsApplied points can be used '
+                            '(balance or 10% limit).'
+                      : null,
                 ),
                 onChanged: (_) => setState(() {}),
               ),
