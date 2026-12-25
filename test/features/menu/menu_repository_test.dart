@@ -172,6 +172,7 @@ void main() {
         'available': true,
         'unit': 'kg',
         'remove_by': '2027-01-05',
+        'points_value': 0,
       });
     });
 

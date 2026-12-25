@@ -2,31 +2,29 @@ class Voucher {
   int? id;
   String code;
   String discount;
-  String points;
+  bool isPercent;
   String startDate;
   String endDate;
-  String terms;
-  String coveredProducts;
   String status;
 
   DateTime? expiresAt;
 
   bool appliesToAllProducts;
   List<int> productIds;
+  List<String> categories;
 
   Voucher({
     this.id,
     required this.code,
     required this.discount,
-    required this.points,
+    this.isPercent = false,
     required this.startDate,
     required this.endDate,
-    required this.terms,
-    required this.coveredProducts,
     required this.status,
     this.expiresAt,
     this.appliesToAllProducts = true,
     this.productIds = const [],
+    this.categories = const [],
   });
 
   // Automatically detects whether the voucher has expired.
@@ -39,6 +37,12 @@ class Voucher {
   }
 
   String get discountText {
-    return 'Discount RM $discount';
+    return isPercent ? '$discount% off' : 'Discount RM $discount';
+  }
+
+  String get coveredLabel {
+    if (appliesToAllProducts) return 'all products';
+    if (categories.isNotEmpty) return 'categories: ${categories.join(', ')}';
+    return 'selected products';
   }
 }

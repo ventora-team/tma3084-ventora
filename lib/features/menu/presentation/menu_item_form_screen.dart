@@ -35,6 +35,9 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   late final _price = TextEditingController(
     text: widget.item?.price?.toStringAsFixed(2) ?? '',
   );
+  late final _points = TextEditingController(
+    text: '${widget.item?.pointsValue ?? 0}',
+  );
   // Until the categories load, a new item shows Unassigned; see _loadCategories.
   late String _category = widget.item?.category ?? kUnassignedCategory;
   late String _unit = widget.item?.unit ?? defaultUnitFor(_category);
@@ -68,6 +71,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
     _name.dispose();
     _description.dispose();
     _price.dispose();
+    _points.dispose();
     super.dispose();
   }
 
@@ -105,6 +109,15 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
           .showSnackBar(const SnackBar(content: Text('Enter a valid price.')));
       return;
     }
+    final pointsValue = int.tryParse(
+      _points.text.trim().isEmpty ? '0' : _points.text.trim(),
+    );
+    if (pointsValue == null || pointsValue < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter whole points, 0 or more.')),
+      );
+      return;
+    }
     // TODO(OI-xx): which fields are required is not confirmed with the client.
     final item =
         widget.item ??
@@ -115,6 +128,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
       ..description = _description.text.trim()
       ..unit = _unit
       ..priceSen = priceSen
+      ..pointsValue = pointsValue
       ..removeBy = _removeBy;
     try {
       await _repo.save(item);
@@ -207,6 +221,15 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
             controller: _price,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(labelText: 'Price'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _points,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Points per unit (loyalty)',
+              helperText: 'Whole points earned per unit when the order is completed. 0 for none.',
+            ),
           ),
           const SizedBox(height: 24),
           FilledButton(onPressed: _save, child: const Text('Save Changes')),

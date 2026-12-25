@@ -66,11 +66,8 @@ void main() {
       id: 10,
       code: 'OLD10',
       discount: '10',
-      points: '100',
       startDate: startDate,
       endDate: endDate,
-      terms: 'Existing terms',
-      coveredProducts: 'All products',
       status: 'Pause',
     );
   }
@@ -109,7 +106,6 @@ void main() {
   Future<void> fillValidFields(WidgetTester tester) async {
     await tester.enterText(find.byType(TextFormField).at(0), 'NEW20');
     await tester.enterText(find.byType(TextFormField).at(1), '20');
-    await tester.enterText(find.byType(TextFormField).at(2), '200');
   }
 
   testWidgets('displays create voucher form', (tester) async {
@@ -117,11 +113,9 @@ void main() {
 
     expect(find.text('Voucher Management'), findsOneWidget);
     expect(find.text('VOUCHER CODE'), findsOneWidget);
-    expect(find.text('DISCOUNT AMOUNT (RM)'), findsOneWidget);
-    expect(find.text('POINTS COST'), findsOneWidget);
+    expect(find.text('DISCOUNT'), findsOneWidget);
     expect(find.text('START DATE'), findsOneWidget);
     expect(find.text('END DATE'), findsOneWidget);
-    expect(find.text('VOUCHER TERMS'), findsOneWidget);
     expect(find.text('COVERED PRODUCTS'), findsOneWidget);
     expect(find.text('Confirm'), findsOneWidget);
   });
@@ -143,7 +137,7 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
-    expect(find.text('This field is required'), findsNWidgets(3));
+    expect(find.text('This field is required'), findsNWidgets(2));
   });
 
   testWidgets('rejects invalid discount amount', (tester) async {
@@ -151,25 +145,11 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField).at(0), 'NEW20');
     await tester.enterText(find.byType(TextFormField).at(1), '0');
-    await tester.enterText(find.byType(TextFormField).at(2), '200');
 
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
     expect(find.text('Enter a valid amount'), findsOneWidget);
-  });
-
-  testWidgets('rejects invalid points cost', (tester) async {
-    await openForm(tester, onResult: (_) {});
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'NEW20');
-    await tester.enterText(find.byType(TextFormField).at(1), '20');
-    await tester.enterText(find.byType(TextFormField).at(2), '-1');
-
-    await tester.tap(find.text('Confirm'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Enter a valid whole'), findsOneWidget);
   });
 
   testWidgets('requires start and end dates', (tester) async {
@@ -269,7 +249,7 @@ void main() {
     expect(result, isNotNull);
     expect(result!.appliesToAllProducts, false);
     expect(result!.productIds, [1]);
-    expect(result!.coveredProducts, 'Selected products');
+    expect(result!.coveredLabel, 'selected products');
   });
 
   testWidgets('returns edited voucher with original ID and status', (

@@ -14,9 +14,8 @@ Future<void> pumpOrder(WidgetTester t) async {
 void main() {
   testWidgets('Confirm is disabled until the form is complete', (t) async {
     await pumpOrder(t);
-    final button = t.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Confirm order'),
-    );
+    // The screen opens on Walk-in with Pay in full, so the label is "Confirm and collect".
+    final button = t.widget<FilledButton>(find.byType(FilledButton));
     expect(button.onPressed, isNull);
   });
 

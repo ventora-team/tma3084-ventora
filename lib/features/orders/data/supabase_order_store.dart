@@ -35,6 +35,8 @@ class SupabaseOrderStore {
     DateTime? pickupAt,
     required String allergies,
     required List<Map<String, int>> items,
+    int? voucherId,
+    int points = 0,
   }) async {
     final result = await _supabase
         .rpc(
@@ -47,11 +49,75 @@ class SupabaseOrderStore {
             'p_allergies': allergies,
             'p_notes': '',
             'p_items': items,
-            'p_voucher_id': null,
+            'p_voucher_id': voucherId,
+            'p_points': points,
           },
         )
         .timeout(const Duration(seconds: 15));
     return (result as Map)['order_id'] as int;
+  }
+
+  /// Walk-in quick sale: one server call creates the order, records the full cash
+  /// payment and marks it Collected (create_walk_in_sale).
+  Future<int> createWalkInSale({
+    required String customerName,
+    required String customerPhone,
+    required String allergies,
+    required List<Map<String, int>> items,
+    int? voucherId,
+    int points = 0,
+  }) async {
+    final result = await _supabase
+        .rpc(
+          'create_walk_in_sale',
+          params: {
+            'p_customer_name': customerName,
+            'p_customer_phone': customerPhone,
+            'p_allergies': allergies,
+            'p_items': items,
+            'p_voucher_id': voucherId,
+            'p_points': points,
+          },
+        )
+        .timeout(const Duration(seconds: 20));
+    return (result as Map)['order_id'] as int;
+  }
+
+  /// Staff points lookup (FR-09): name, balance and whether they can redeem.
+  Future<Map<String, dynamic>> lookupPoints(String phone) async {
+    final result = await _supabase
+        .rpc('points_lookup', params: {'p_phone': phone})
+        .timeout(const Duration(seconds: 15));
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  /// Vouchers that can be used today, for the New order dropdown (FR-10).
+  Future<List<Map<String, dynamic>>> fetchActiveVouchers() async {
+    final rows = await _supabase
+        .from('vouchers')
+        .select(
+          'id, code, discount_amount, discount_kind, start_date, end_date, expires_at, status, applies_to_all_products',
+        )
+        .eq('status', 'Active')
+        .order('code')
+        .timeout(const Duration(seconds: 15));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return [
+      for (final row in rows)
+        if (_usableToday(row, today, now)) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  bool _usableToday(Map<String, dynamic> row, DateTime today, DateTime now) {
+    final start = DateTime.parse(row['start_date'] as String);
+    final end = DateTime.parse(row['end_date'] as String);
+    final expires = row['expires_at'] == null
+        ? null
+        : DateTime.parse(row['expires_at'] as String);
+    return !today.isBefore(start) &&
+        !today.isAfter(end) &&
+        (expires == null || now.isBefore(expires));
   }
 
   /// Records a deposit (30%) or a full payment on an order (FR-05).

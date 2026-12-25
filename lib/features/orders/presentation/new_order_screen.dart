@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../menu/data/menu_repository.dart';
 import '../../menu/data/supabase_menu_store.dart';
 import '../data/supabase_order_store.dart';
+import '../domain/money.dart';
 import '../domain/order_rules.dart';
 
 // Channels from the client meeting notes (15 Oct). Grab is stored as 'other'.
@@ -41,27 +42,35 @@ class NewOrderScreen extends StatefulWidget {
 
 class _NewOrderScreenState extends State<NewOrderScreen> {
   final _store = SupabaseOrderStore();
+  late final Future<List<Map<String, dynamic>>> _vouchersFuture = _store
+      .fetchActiveVouchers();
   final _menu = SupabaseMenuStore();
   final _customer = TextEditingController();
   final _phone = TextEditingController();
   final _other = TextEditingController();
+  Map<String, dynamic>? _voucher;
+  final _points = TextEditingController();
+  Map<String, dynamic>? _loyalty;
+  bool _checkingPoints = false;
 
   /// Available products that have a standard size price.
   List<MenuItem> _products = const [];
   bool _loadingProducts = true;
   final List<_OrderLine> _lines = [];
   DateTime? _pickup;
-  String _channel = kChannels.first;
+  // Opens on Walk-in: collection is now and payment is full by default.
+  String _channel = 'Walk-in';
   final Set<String> _allergens = {};
 
   /// 'none' (not paid yet), 'deposit' (future pickups only) or 'full'.
-  String _payMode = 'none';
+  String _payMode = 'full';
   String _payMethod = 'cash';
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
+    _pickup = DateTime.now();
     _loadProducts();
   }
 
@@ -69,6 +78,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   void dispose() {
     _customer.dispose();
     _phone.dispose();
+    _points.dispose();
     _other.dispose();
     super.dispose();
   }
@@ -90,14 +100,55 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     }
   }
 
-  /// Estimate only. The server prices the order and calculates the final total.
-  double get _estimate {
+  int get _subtotalSen {
     var sen = 0;
     for (final l in _lines) {
       sen += (l.product.priceSen ?? 0) * l.quantity;
     }
-    return sen / 100;
+    return sen;
   }
+
+  /// Voucher discount in sen for the estimate. Only vouchers that cover all
+  /// products; the server prices scoped vouchers when the order is saved.
+  int get _voucherDiscountSen {
+    final v = _voucher;
+    if (v == null || v['applies_to_all_products'] != true) return 0;
+    final subtotal = _subtotalSen;
+    final amount = (v['discount_amount'] as num).toDouble();
+    final discount = v['discount_kind'] == 'percent'
+        ? roundHalfUp((subtotal * amount).round(), 100)
+        : (amount * 100).round();
+    return discount > subtotal ? subtotal : discount;
+  }
+
+  /// Points typed by staff (FR-09).
+  int get _pointsRequested => int.tryParse(_points.text.trim()) ?? 0;
+
+  /// Points the customer has, from the last check (null until checked).
+  int? get _pointsBalance => _loyalty?['found'] == true
+      ? (_loyalty?['balance'] as num?)?.toInt() ?? 0
+      : null;
+
+  /// Points applied: the request, capped at the balance and at 10% of the grand total.
+  int get _pointsApplied {
+    final t = _totals;
+    if (t == null) return 0;
+    final cap = t.grandTotalSen ~/ 100;
+    final balance = _pointsBalance ?? 0;
+    var applied = _pointsRequested;
+    if (applied > cap) applied = cap;
+    if (applied > balance) applied = balance;
+    return applied < 0 ? 0 : applied;
+  }
+
+  /// Same rules as the server: net after voucher, SST on net, deposit on grand total.
+  /// Null until there is at least one item (OrderTotals needs a subtotal above zero).
+  OrderTotals? get _totals => _subtotalSen > 0
+      ? OrderTotals.calculate(
+          subtotalSen: _subtotalSen,
+          voucherDiscountSen: _voucherDiscountSen,
+        )
+      : null;
 
   bool get _allergyAnswered => allergyAnswered(_allergens, _other.text);
 
@@ -125,6 +176,15 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         return 'Phone number (needed for a pickup after today)';
       }
     }
+    if (_pointsRequested > 0 && _phone.text.trim().isEmpty) {
+      return 'Phone number (needed to use points)';
+    }
+    if (_pointsRequested > 0 && _pointsBalance == null) {
+      return "Check the customer's points first";
+    }
+    if (_pointsRequested > 0 && _pointsApplied < 100) {
+      return 'At least 100 points can be used for this order';
+    }
     if (_lines.isEmpty) return 'At least one item';
     if (!_allergyAnswered) return 'Allergy answer';
     return null;
@@ -147,6 +207,76 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     });
   }
 
+  /// Points customer (FR-09): staff check the +60 phone, then type the points to use.
+  Widget _buildPointsField() {
+    final l = _loyalty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _points,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Points to use (optional)',
+                  helperText: _pointsRequested > _pointsApplied
+                      ? 'Only $_pointsApplied points can be used '
+                            '(balance or 10% limit).'
+                      : null,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: _checkingPoints ? null : _checkPoints,
+              child: const Text('Check points'),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: _pointsBalance == null
+                  ? null
+                  : () => setState(() => _points.text = '$_pointsBalance'),
+              child: const Text('Use all points'),
+            ),
+          ],
+        ),
+        if (l != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_loyaltySummary(l)),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _checkPoints() async {
+    setState(() => _checkingPoints = true);
+    try {
+      final result = await _store.lookupPoints(_phone.text.trim());
+      if (!mounted) return;
+      setState(() => _loyalty = result);
+    } catch (e) {
+      if (!mounted) return;
+      _snack('Could not check points: $e');
+    } finally {
+      if (mounted) setState(() => _checkingPoints = false);
+    }
+  }
+
+  String _loyaltySummary(Map<String, dynamic> l) {
+    if (l['found'] != true) {
+      return 'No order on record for this phone number, so points cannot be used.';
+    }
+    final name = (l['name'] as String?) ?? '';
+    final balance = (l['balance'] as num?)?.toInt() ?? 0;
+    final canRedeem = l['can_redeem'] == true;
+    return '${name.isEmpty ? 'Customer' : name} · $balance points · '
+        '${canRedeem ? 'can use points' : 'needs at least 100 points to use'}';
+  }
+
   Future<void> _pickDateTime() async {
     final now = DateTime.now();
     final date = await showDatePicker(
@@ -158,7 +288,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     if (date == null || !mounted) return;
     final time = await showTimePicker(
       context: context,
-      initialTime: const TimeOfDay(hour: 10, minute: 0),
+      initialTime: TimeOfDay.fromDateTime(_pickup ?? DateTime.now()),
     );
     if (time == null || !mounted) return;
     setState(() {
@@ -184,7 +314,44 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Walk-in paid in cash in full: one tap completes the sale (see create_walk_in_sale).
+  bool get _isQuickSale =>
+      _isWalkIn && _effectivePayMode == 'full' && _payMethod == 'cash';
+
+  String get _allergiesText => _allergens
+      .map((a) => a == 'Other' ? 'Other: ${_other.text.trim()}' : a)
+      .join(', ');
+
+  Future<void> _confirmQuickSale() async {
+    setState(() => _saving = true);
+    try {
+      await _store.createWalkInSale(
+        customerName: _customer.text.trim(),
+        customerPhone: _phone.text.trim(),
+        allergies: _allergiesText,
+        voucherId: _voucher?['id'] as int?,
+        points: _pointsApplied,
+        items: [
+          for (final l in _lines)
+            {
+              'product_id': int.parse(l.product.id),
+              'size_id': l.product.sizeId!,
+              'quantity': l.quantity,
+            },
+        ],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _snack('Could not complete the sale: $e');
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
+  }
+
   Future<void> _confirm() async {
+    if (_isQuickSale) return _confirmQuickSale();
     setState(() => _saving = true);
     final allergies = _allergens
         .map((a) => a == 'Other' ? 'Other: ${_other.text.trim()}' : a)
@@ -194,8 +361,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     try {
       orderId = await _store.createOrder(
         customerName: _customer.text.trim(),
+        voucherId: _voucher?['id'] as int?,
         customerPhone: _phone.text.trim(),
         channel: _dbChannel(_channel),
+        points: _pointsApplied,
         // Walk-in with no pickup time: the server uses now.
         pickupAt: _pickup,
         allergies: allergies,
@@ -237,9 +406,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = _estimate;
-    final deposit = depositOf(t);
-    final balance = balanceOf(t);
+    final totals = _totals;
     final theme = Theme.of(context);
     final p = _pickup;
     final missing = _missingInfo;
@@ -277,7 +444,20 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 DropdownMenuItem(value: c, child: Text(c)),
             ],
             onChanged: (v) {
-              if (v != null) setState(() => _channel = v);
+              if (v == null) return;
+              setState(() {
+                final wasWalkIn = _isWalkIn;
+                _channel = v;
+                // Walk-in: collection defaults to now, so staff need not set it.
+                if (_isWalkIn) {
+                  _pickup = DateTime.now();
+                  // Walk-in sales are paid at the counter, so default to full payment.
+                  _payMode = 'full';
+                } else if (wasWalkIn) {
+                  _pickup = null;
+                  _payMode = 'none';
+                }
+              });
             },
           ),
           const SizedBox(height: 12),
@@ -315,23 +495,48 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             ),
           ],
           const SizedBox(height: 12),
+          _buildVoucherField(),
+          const SizedBox(height: 16),
+          _buildPointsField(),
+          const SizedBox(height: 16),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  _sumRow('Estimated total', _lines.isEmpty ? null : t),
-                  if (mode == 'deposit')
-                    _sumRow('Deposit (30%)', _lines.isEmpty ? null : deposit),
-                  _sumRow(
-                    mode == 'deposit' ? 'Balance' : 'To pay',
-                    _lines.isEmpty ? null : (mode == 'deposit' ? balance : t),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 4),
-                    child: Text(
-                      'Estimate only. The server calculates the final total, including SST, when the order is saved.',
+                  _sumRow('Subtotal', totals?.subtotalSen),
+                  if (_voucherDiscountSen > 0)
+                    _sumRow('Less voucher', _voucherDiscountSen),
+                  _sumRow('SST (${totals?.sstPercent ?? 6}%)', totals?.sstSen),
+                  const Divider(height: 20),
+                  _sumRow('Grand total', totals?.grandTotalSen, bold: true),
+                  if (_pointsApplied > 0) ...[
+                    _sumRow(
+                      'Points used ($_pointsApplied pts)',
+                      _pointsApplied * 10,
                     ),
+                    _sumRow(
+                      'To pay',
+                      totals == null
+                          ? null
+                          : totals.grandTotalSen - _pointsApplied * 10,
+                    ),
+                  ],
+                  if (mode == 'deposit') ...[
+                    const SizedBox(height: 8),
+                    _sumRow('Deposit (30%)', totals?.depositSen),
+                    _sumRow(
+                      'Balance',
+                      totals == null
+                          ? null
+                          : totals.grandTotalSen -
+                                totals.depositSen -
+                                _pointsApplied * 10,
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Estimate. The server calculates the final total when the order is saved.',
                   ),
                 ],
               ),
@@ -416,7 +621,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             ),
           FilledButton(
             onPressed: missing == null && !_saving ? _confirm : null,
-            child: const Text('Confirm order'),
+            child: Text(_isQuickSale ? 'Confirm and collect' : 'Confirm order'),
           ),
         ],
       ),
@@ -473,14 +678,84 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 
   /// Shows "—" when there is no value yet.
-  Widget _sumRow(String label, double? value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label),
-        Text(value == null ? '—' : 'RM ${value.toStringAsFixed(2)}'),
-      ],
-    ),
-  );
+  Widget _buildVoucherField() {
+    final v = _voucher;
+    final scoped = v != null && v['applies_to_all_products'] != true;
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _vouchersFuture,
+      builder: (context, snapshot) {
+        final vouchers = snapshot.data ?? const <Map<String, dynamic>>[];
+        return Padding(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<int?>(
+                initialValue: v?['id'] as int?,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'Voucher',
+                  helperText:
+                      snapshot.connectionState == ConnectionState.waiting
+                      ? 'Loading vouchers…'
+                      : null,
+                ),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text('No voucher'),
+                  ),
+                  for (final item in vouchers)
+                    DropdownMenuItem<int?>(
+                      value: item['id'] as int,
+                      child: Text(
+                        _voucherLabel(item),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (id) => setState(() {
+                  _voucher = id == null
+                      ? null
+                      : vouchers.firstWhere((item) => item['id'] == id);
+                }),
+              ),
+              if (v != null && !scoped) Text('Voucher ${v['code']} applied.'),
+              if (scoped)
+                Text(
+                  'Voucher ${v['code']} applies to selected items. '
+                  'The discount is checked when the order is saved.',
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _voucherLabel(Map<String, dynamic> v) {
+    final amount = (v['discount_amount'] as num).toDouble();
+    final value = v['discount_kind'] == 'percent'
+        ? '${amount.toStringAsFixed(amount % 1 == 0 ? 0 : 1)}% off'
+        : 'RM ${amount.toStringAsFixed(2)} off';
+    final scope = v['applies_to_all_products'] == true
+        ? 'all products'
+        : 'selected items';
+    return '${v['code']} · $value · $scope';
+  }
+
+  /// One summary line. [sen] is in sen; null shows a dash until items are added.
+  Widget _sumRow(String label, int? sen, {bool bold = false}) {
+    final style = bold ? const TextStyle(fontWeight: FontWeight.bold) : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: style),
+          Text(sen == null ? '—' : formatRinggit(sen), style: style),
+        ],
+      ),
+    );
+  }
 }
