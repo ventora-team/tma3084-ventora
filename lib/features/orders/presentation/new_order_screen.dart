@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../menu/data/menu_repository.dart';
+import '../../loyalty/malaysian_phone.dart';
 import '../../menu/data/supabase_menu_store.dart';
 import '../data/supabase_order_store.dart';
 import '../domain/money.dart';
@@ -51,7 +54,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   Map<String, dynamic>? _voucher;
   final _points = TextEditingController();
   Map<String, dynamic>? _loyalty;
-  bool _checkingPoints = false;
+  Timer? _phoneDebounce;
 
   /// Available products that have a standard size price.
   List<MenuItem> _products = const [];
@@ -78,6 +81,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   void dispose() {
     _customer.dispose();
     _phone.dispose();
+    _phoneDebounce?.cancel();
     _points.dispose();
     _other.dispose();
     super.dispose();
@@ -180,7 +184,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       return 'Phone number (needed to use points)';
     }
     if (_pointsRequested > 0 && _pointsBalance == null) {
-      return "Check the customer's points first";
+      return 'Enter a valid Malaysian phone number to use points';
     }
     if (_pointsRequested > 0 && _pointsApplied < 100) {
       return 'At least 100 points can be used for this order';
@@ -231,11 +235,6 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             ),
             const SizedBox(width: 8),
             OutlinedButton(
-              onPressed: _checkingPoints ? null : _checkPoints,
-              child: const Text('Check points'),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton(
               onPressed: _pointsBalance == null
                   ? null
                   : () => setState(() => _points.text = '$_pointsBalance'),
@@ -252,17 +251,30 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
   }
 
-  Future<void> _checkPoints() async {
-    setState(() => _checkingPoints = true);
+  /// Looks up points by itself once the phone is a valid Malaysian mobile (after a short pause).
+  void _onPhoneChanged() {
+    setState(() {});
+    _phoneDebounce?.cancel();
+    final phone = canonicalMalaysianPhone(_phone.text);
+    if (phone == null) {
+      setState(() => _loyalty = null);
+      return;
+    }
+    _phoneDebounce = Timer(
+      const Duration(milliseconds: 500),
+      () => _lookupPoints(phone),
+    );
+  }
+
+  Future<void> _lookupPoints(String phone) async {
     try {
-      final result = await _store.lookupPoints(_phone.text.trim());
-      if (!mounted) return;
+      final result = await _store.lookupPoints(phone);
+      // Ignore the answer if the phone number changed while it was loading.
+      if (!mounted || canonicalMalaysianPhone(_phone.text) != phone) return;
       setState(() => _loyalty = result);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      _snack('Could not check points: $e');
-    } finally {
-      if (mounted) setState(() => _checkingPoints = false);
+      setState(() => _loyalty = null);
     }
   }
 
@@ -433,7 +445,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             decoration: InputDecoration(
               labelText: _isWalkIn ? 'Phone (+60, optional)' : 'Phone (+60)',
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => _onPhoneChanged(),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
