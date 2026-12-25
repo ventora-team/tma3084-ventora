@@ -559,6 +559,23 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
           TextFormField(
             controller: _discountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'This field is required';
+              }
+
+              final amount = double.tryParse(value.trim());
+
+              if (amount == null || amount <= 0) {
+                return 'Enter a valid amount';
+              }
+
+              if (_isPercent && amount > 100) {
+                return 'Enter 1 to 100';
+              }
+
+              return null;
+            },
             decoration: _inputDecoration(_isPercent ? 'e.g. 10' : '0.00'),
             style: const TextStyle(fontSize: 11, color: Colors.white),
           ),

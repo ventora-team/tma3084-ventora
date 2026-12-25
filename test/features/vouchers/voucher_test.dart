@@ -7,11 +7,8 @@ void main() {
       return Voucher(
         code: 'TEST10',
         discount: '10',
-        points: '100',
         startDate: '2026-12-01',
         endDate: '2026-12-31',
-        terms: 'Test terms',
-        coveredProducts: 'All products',
         status: status,
         expiresAt: expiresAt,
       );
