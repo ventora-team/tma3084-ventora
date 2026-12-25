@@ -583,6 +583,7 @@ class _VoucherFormPageState extends State<VoucherFormPage> {
       ),
     );
   }
+
   // GENERAL FORM FIELD
   Widget _buildField(
     String label,
