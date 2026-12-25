@@ -35,6 +35,7 @@ class SupabaseOrderStore {
     DateTime? pickupAt,
     required String allergies,
     required List<Map<String, int>> items,
+    int? voucherId,
   }) async {
     final result = await _supabase
         .rpc(
@@ -47,11 +48,23 @@ class SupabaseOrderStore {
             'p_allergies': allergies,
             'p_notes': '',
             'p_items': items,
-            'p_voucher_id': null,
+            'p_voucher_id': voucherId,
           },
         )
         .timeout(const Duration(seconds: 15));
     return (result as Map)['order_id'] as int;
+  }
+
+  /// Looks up a voucher by code for the New order screen (FR-10).
+  Future<Map<String, dynamic>?> findVoucher(String code) async {
+    return _supabase
+        .from('vouchers')
+        .select(
+          'id, code, discount_amount, discount_kind, start_date, end_date, status, applies_to_all_products',
+        )
+        .ilike('code', code)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 15));
   }
 
   /// Records a deposit (30%) or a full payment on an order (FR-05).

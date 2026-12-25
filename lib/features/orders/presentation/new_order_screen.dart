@@ -45,6 +45,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   final _customer = TextEditingController();
   final _phone = TextEditingController();
   final _other = TextEditingController();
+  final _voucherCode = TextEditingController();
+  Map<String, dynamic>? _voucher;
+  String? _voucherError;
 
   /// Available products that have a standard size price.
   List<MenuItem> _products = const [];
@@ -70,6 +73,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     _customer.dispose();
     _phone.dispose();
     _other.dispose();
+    _voucherCode.dispose();
     super.dispose();
   }
 
@@ -90,14 +94,29 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     }
   }
 
-  /// Estimate only. The server prices the order and calculates the final total.
-  double get _estimate {
+  int get _subtotalSen {
     var sen = 0;
     for (final l in _lines) {
       sen += (l.product.priceSen ?? 0) * l.quantity;
     }
-    return sen / 100;
+    return sen;
   }
+
+  /// Voucher discount in sen for the estimate. Only vouchers that cover all
+  /// products; the server prices scoped vouchers when the order is saved.
+  int get _voucherDiscountSen {
+    final v = _voucher;
+    if (v == null || v['applies_to_all_products'] != true) return 0;
+    final subtotal = _subtotalSen;
+    final amount = (v['discount_amount'] as num).toDouble();
+    final discount = v['discount_kind'] == 'percent'
+        ? (subtotal * amount / 100).round()
+        : (amount * 100).round();
+    return discount > subtotal ? subtotal : discount;
+  }
+
+  /// Estimate only. The server prices the order and calculates the final total.
+  double get _estimate => (_subtotalSen - _voucherDiscountSen) / 100;
 
   bool get _allergyAnswered => allergyAnswered(_allergens, _other.text);
 
@@ -184,7 +203,42 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _applyVoucher() async {
+    final code = _voucherCode.text.trim();
+    if (code.isEmpty) {
+      setState(() {
+        _voucher = null;
+        _voucherError = null;
+      });
+      return;
+    }
+
+    final voucher = await _store.findVoucher(code);
+    if (!mounted) return;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    String? error;
+    if (voucher == null) {
+      error = 'This voucher code does not exist.';
+    } else if (voucher['status'] != 'Active') {
+      error = 'This voucher is not active.';
+    } else if (today.isBefore(DateTime.parse(voucher['start_date'] as String)) ||
+        today.isAfter(DateTime.parse(voucher['end_date'] as String))) {
+      error = 'This voucher is not valid today.';
+    }
+
+    setState(() {
+      _voucher = error == null ? voucher : null;
+      _voucherError = error;
+    });
+  }
+
   Future<void> _confirm() async {
+    if (_voucherCode.text.trim().isNotEmpty && _voucher == null) {
+      _snack('Tap Apply to check the voucher first.');
+      return;
+    }
     setState(() => _saving = true);
     final allergies = _allergens
         .map((a) => a == 'Other' ? 'Other: ${_other.text.trim()}' : a)
@@ -194,6 +248,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     try {
       orderId = await _store.createOrder(
         customerName: _customer.text.trim(),
+        voucherId: _voucher?['id'] as int?,
         customerPhone: _phone.text.trim(),
         channel: _dbChannel(_channel),
         // Walk-in with no pickup time: the server uses now.
@@ -314,6 +369,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               label: const Text('Add item'),
             ),
           ],
+          _buildVoucherField(),
           const SizedBox(height: 12),
           Card(
             child: Padding(
@@ -321,6 +377,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               child: Column(
                 children: [
                   _sumRow('Estimated total', _lines.isEmpty ? null : t),
+                  if (_voucherDiscountSen > 0)
+                    _sumRow('Voucher discount', _voucherDiscountSen / 100),
                   if (mode == 'deposit')
                     _sumRow('Deposit (30%)', _lines.isEmpty ? null : deposit),
                   _sumRow(
@@ -473,6 +531,47 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 
   /// Shows "—" when there is no value yet.
+  Widget _buildVoucherField() {
+    final v = _voucher;
+    final scoped = v != null && v['applies_to_all_products'] != true;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _voucherCode,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(labelText: 'Voucher code'),
+                  onSubmitted: (_) => _applyVoucher(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: _applyVoucher,
+                child: const Text('Apply'),
+              ),
+            ],
+          ),
+          if (_voucherError != null)
+            Text(
+              _voucherError!,
+              style: const TextStyle(color: Colors.redAccent),
+            ),
+          if (v != null && !scoped) Text('Voucher ${v['code']} applied.'),
+          if (scoped)
+            Text(
+              'Voucher ${v['code']} applies to selected items. '
+              'The discount is checked when the order is saved.',
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _sumRow(String label, double? value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
