@@ -106,7 +106,6 @@ void main() {
   Future<void> fillValidFields(WidgetTester tester) async {
     await tester.enterText(find.byType(TextFormField).at(0), 'NEW20');
     await tester.enterText(find.byType(TextFormField).at(1), '20');
-    await tester.enterText(find.byType(TextFormField).at(2), '200');
   }
 
   testWidgets('displays create voucher form', (tester) async {
