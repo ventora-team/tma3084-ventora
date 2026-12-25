@@ -55,16 +55,33 @@ class SupabaseOrderStore {
     return (result as Map)['order_id'] as int;
   }
 
-  /// Looks up a voucher by code for the New order screen (FR-10).
-  Future<Map<String, dynamic>?> findVoucher(String code) async {
-    return _supabase
+  /// Vouchers that can be used today, for the New order dropdown (FR-10).
+  Future<List<Map<String, dynamic>>> fetchActiveVouchers() async {
+    final rows = await _supabase
         .from('vouchers')
         .select(
-          'id, code, discount_amount, discount_kind, start_date, end_date, status, applies_to_all_products',
+          'id, code, discount_amount, discount_kind, start_date, end_date, expires_at, status, applies_to_all_products',
         )
-        .ilike('code', code)
-        .maybeSingle()
+        .eq('status', 'Active')
+        .order('code')
         .timeout(const Duration(seconds: 15));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return [
+      for (final row in rows)
+        if (_usableToday(row, today, now)) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  bool _usableToday(Map<String, dynamic> row, DateTime today, DateTime now) {
+    final start = DateTime.parse(row['start_date'] as String);
+    final end = DateTime.parse(row['end_date'] as String);
+    final expires = row['expires_at'] == null
+        ? null
+        : DateTime.parse(row['expires_at'] as String);
+    return !today.isBefore(start) &&
+        !today.isAfter(end) &&
+        (expires == null || now.isBefore(expires));
   }
 
   /// Records a deposit (30%) or a full payment on an order (FR-05).

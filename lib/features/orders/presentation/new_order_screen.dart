@@ -41,13 +41,13 @@ class NewOrderScreen extends StatefulWidget {
 
 class _NewOrderScreenState extends State<NewOrderScreen> {
   final _store = SupabaseOrderStore();
+  late final Future<List<Map<String, dynamic>>> _vouchersFuture =
+      _store.fetchActiveVouchers();
   final _menu = SupabaseMenuStore();
   final _customer = TextEditingController();
   final _phone = TextEditingController();
   final _other = TextEditingController();
-  final _voucherCode = TextEditingController();
   Map<String, dynamic>? _voucher;
-  String? _voucherError;
 
   /// Available products that have a standard size price.
   List<MenuItem> _products = const [];
@@ -73,7 +73,6 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     _customer.dispose();
     _phone.dispose();
     _other.dispose();
-    _voucherCode.dispose();
     super.dispose();
   }
 
@@ -203,42 +202,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _applyVoucher() async {
-    final code = _voucherCode.text.trim();
-    if (code.isEmpty) {
-      setState(() {
-        _voucher = null;
-        _voucherError = null;
-      });
-      return;
-    }
-
-    final voucher = await _store.findVoucher(code);
-    if (!mounted) return;
-
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    String? error;
-    if (voucher == null) {
-      error = 'This voucher code does not exist.';
-    } else if (voucher['status'] != 'Active') {
-      error = 'This voucher is not active.';
-    } else if (today.isBefore(DateTime.parse(voucher['start_date'] as String)) ||
-        today.isAfter(DateTime.parse(voucher['end_date'] as String))) {
-      error = 'This voucher is not valid today.';
-    }
-
-    setState(() {
-      _voucher = error == null ? voucher : null;
-      _voucherError = error;
-    });
-  }
-
   Future<void> _confirm() async {
-    if (_voucherCode.text.trim().isNotEmpty && _voucher == null) {
-      _snack('Tap Apply to check the voucher first.');
-      return;
-    }
     setState(() => _saving = true);
     final allergies = _allergens
         .map((a) => a == 'Other' ? 'Other: ${_other.text.trim()}' : a)
@@ -534,42 +498,66 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   Widget _buildVoucherField() {
     final v = _voucher;
     final scoped = v != null && v['applies_to_all_products'] != true;
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _vouchersFuture,
+      builder: (context, snapshot) {
+        final vouchers = snapshot.data ?? const <Map<String, dynamic>>[];
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _voucherCode,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(labelText: 'Voucher code'),
-                  onSubmitted: (_) => _applyVoucher(),
+              DropdownButtonFormField<int?>(
+                initialValue: v?['id'] as int?,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'Voucher',
+                  helperText: snapshot.connectionState == ConnectionState.waiting
+                      ? 'Loading vouchers…'
+                      : null,
                 ),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text('No voucher'),
+                  ),
+                  for (final item in vouchers)
+                    DropdownMenuItem<int?>(
+                      value: item['id'] as int,
+                      child: Text(
+                        _voucherLabel(item),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (id) => setState(() {
+                  _voucher = id == null
+                      ? null
+                      : vouchers.firstWhere((item) => item['id'] == id);
+                }),
               ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: _applyVoucher,
-                child: const Text('Apply'),
-              ),
+              if (v != null && !scoped) Text('Voucher ${v['code']} applied.'),
+              if (scoped)
+                Text(
+                  'Voucher ${v['code']} applies to selected items. '
+                  'The discount is checked when the order is saved.',
+                ),
             ],
           ),
-          if (_voucherError != null)
-            Text(
-              _voucherError!,
-              style: const TextStyle(color: Colors.redAccent),
-            ),
-          if (v != null && !scoped) Text('Voucher ${v['code']} applied.'),
-          if (scoped)
-            Text(
-              'Voucher ${v['code']} applies to selected items. '
-              'The discount is checked when the order is saved.',
-            ),
-        ],
-      ),
+        );
+      },
     );
+  }
+
+  String _voucherLabel(Map<String, dynamic> v) {
+    final amount = (v['discount_amount'] as num).toDouble();
+    final value = v['discount_kind'] == 'percent'
+        ? '${amount.toStringAsFixed(amount % 1 == 0 ? 0 : 1)}% off'
+        : 'RM ${amount.toStringAsFixed(2)} off';
+    final scope = v['applies_to_all_products'] == true
+        ? 'all products'
+        : 'selected items';
+    return '${v['code']} · $value · $scope';
   }
 
   Widget _sumRow(String label, double? value) => Padding(

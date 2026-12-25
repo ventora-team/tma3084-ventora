@@ -181,6 +181,7 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
+          contentTextStyle: const TextStyle(color: Colors.white),
           content: Text(
             voucher.id == null
                 ? 'Voucher added successfully.'
@@ -194,6 +195,7 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
+          contentTextStyle: const TextStyle(color: Colors.white),
           content: Text('Unable to save voucher: $error'),
         ),
       );
@@ -260,6 +262,7 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
+          contentTextStyle: const TextStyle(color: Colors.white),
           content: Text('Voucher status changed to $newStatus.'),
         ),
       );
@@ -269,6 +272,7 @@ class _VoucherPageState extends State<VoucherPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: panel,
+          contentTextStyle: const TextStyle(color: Colors.white),
           content: Text('Unable to change voucher status: $error'),
         ),
       );
