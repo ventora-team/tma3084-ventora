@@ -19,6 +19,7 @@ class MenuItem {
     this.unit = 'pcs',
     this.available = true,
     this.sizeId,
+    this.pointsValue = 0,
   });
 
   /// products.id as text. Empty for an item not yet saved.
@@ -37,6 +38,9 @@ class MenuItem {
   /// Price in sen (integer money).
   int? priceSen;
   DateTime? removeBy;
+
+  /// Points earned per unit sold (FR-09). Whole points, 0 means none.
+  int pointsValue;
 
   /// Unit from the units list (kg, pcs, ...).
   String unit;
@@ -136,6 +140,7 @@ class MenuRepository {
     'available': item.available,
     'unit': item.unit,
     'remove_by': item.removeBy == null ? null : dateOnly(item.removeBy!),
+    'points_value': item.pointsValue,
   };
 
   /// yyyy-mm-dd, as the `date` column expects.
