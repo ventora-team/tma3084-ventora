@@ -24,9 +24,7 @@ Future<Uint8List> buildReceiptPdf(ReceiptData r) async {
           ),
           pw.SizedBox(height: 6),
           pw.Text('Receipt ${r.orderNumber}'),
-          pw.Text(
-            'Customer: ${r.customerName.isEmpty ? '-' : r.customerName}',
-          ),
+          pw.Text('Customer: ${r.customerName.isEmpty ? '-' : r.customerName}'),
           if (r.customerPhone.isNotEmpty) pw.Text('Phone: ${r.customerPhone}'),
           pw.Text('Collection: ${_dateTime(r.pickupAt)}'),
           pw.Text('Channel: ${r.channel}'),
@@ -48,7 +46,8 @@ Future<Uint8List> buildReceiptPdf(ReceiptData r) async {
           pw.Divider(),
           _row('Grand total', formatRinggit(r.grandTotalSen), bold: true),
           if (r.pointsUsed > 0) _row('Points used', '${r.pointsUsed} pts'),
-          if (r.pointsEarned > 0) _row('Points earned', '${r.pointsEarned} pts'),
+          if (r.pointsEarned > 0)
+            _row('Points earned', '${r.pointsEarned} pts'),
           pw.SizedBox(height: 8),
           for (final p in r.payments)
             _row(

@@ -12,7 +12,12 @@ void main() {
         pickupAt: DateTime(2026, 12, 25, 19, 5),
         channel: 'walk_in',
         lines: [
-          ReceiptLine(name: 'Cake', size: 'Medium', quantity: 2, unitPriceSen: 6600),
+          ReceiptLine(
+            name: 'Cake',
+            size: 'Medium',
+            quantity: 2,
+            unitPriceSen: 6600,
+          ),
         ],
         subtotalSen: 13200,
         voucherCode: '',
