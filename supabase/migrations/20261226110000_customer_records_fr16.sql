@@ -5,6 +5,17 @@
 -- Owner and Admin handle personal data requests; each request is written to the activity log.
 -- Not in this migration: app screens, and saving new customers when an order is created.
 
+-- Event type for personal data requests (review of PR #91, blocker). Same list as
+-- 20261223130000 plus 'personal_data'. Replaces that constraint so this migration works
+-- whether or not 20261223130000 has run.
+alter table public.activity_log drop constraint if exists activity_log_event_type_check;
+alter table public.activity_log add constraint activity_log_event_type_check
+  check (event_type in (
+    'login', 'status', 'deposit', 'payment', 'availability',
+    'points', 'menu', 'inventory', 'account', 'role_change',
+    'ai_approval', 'complaint_release', 'personal_data'
+  ));
+
 create table if not exists public.customers (
   phone      text primary key,
   name       text,
@@ -67,6 +78,18 @@ begin
      set customer_name = null, customer_phone = null
    where customer_phone = p_phone;
 
+  -- The enquiries guard trigger refuses name and phone changes from a non-owner. The
+  -- retention job runs with no user, so the guard is switched off for these two updates only.
+  alter table public.enquiries disable trigger enquiries_guard_update;
+  update public.enquiries
+     set customer_name = null, customer_phone = null
+   where customer_phone = p_phone;
+  alter table public.enquiries enable trigger enquiries_guard_update;
+
+  update public.communication_log
+     set customer_phone = null
+   where customer_phone = p_phone;
+
   update public.points_lots
      set customer_phone = 'anonymised'
    where customer_phone = p_phone;
@@ -116,6 +139,7 @@ begin
   if not public.is_owner() then
     raise exception 'Only the Owner or Admin can handle personal data requests.';
   end if;
+  p_phone := public.canonical_phone(p_phone);
   if coalesce(p_phone, '') = '' then
     raise exception 'A phone number is needed.';
   end if;
@@ -127,7 +151,7 @@ begin
   where customer_phone = p_phone and not voided and expires_at > pg_catalog.now();
 
   if p_action = 'view' then
-    perform public.log_event('personal data viewed', 'Customer ending ' || pg_catalog.right(p_phone, 4));
+    perform public.log_event('personal_data', 'Viewed personal data, customer ending ' || pg_catalog.right(p_phone, 4));
     return pg_catalog.jsonb_build_object(
       'phone', p_phone,
       'name', v_name,
@@ -142,7 +166,7 @@ begin
       raise exception 'This customer still has points. Decide how to handle them first.';
     end if;
     perform public.anonymise_customer(p_phone);
-    perform public.log_event('personal data removed', 'Customer ending ' || pg_catalog.right(p_phone, 4));
+    perform public.log_event('personal_data', 'Removed personal data, customer ending ' || pg_catalog.right(p_phone, 4));
     return pg_catalog.jsonb_build_object('removed', true, 'orders_anonymised', v_orders);
   else
     raise exception 'Unknown request.';
