@@ -454,13 +454,12 @@ void main() {
     );
     await t.pumpAndSettle();
 
-    await t.tap(find.byTooltip('Enquiries'));
+    await t.tap(find.byIcon(Icons.chat_bubble_outline));
+    await t.pumpAndSettle();
+    await tapText(t, 'Open enquiries');
     await t.pumpAndSettle();
     expect(find.text('New enquiry'), findsOneWidget);
     await t.pageBack();
-    await t.pumpAndSettle();
-
-    await t.tap(find.byIcon(Icons.chat_bubble_outline));
     await t.pumpAndSettle();
     await paste(t, 'Got pandan cake?');
     await t.tap(find.text('Draft reply'));
