@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../customers/presentation/customer_records_page.dart';
 import '../../enquiries/domain/enquiry.dart';
 import '../../enquiries/presentation/enquiries_page.dart';
 import '../../loyalty/points_configuration_page.dart';
@@ -21,6 +22,7 @@ const adminSections = <(String, IconData)>[
   ('Voucher', Icons.local_offer_outlined),
   ('Reply Templates', Icons.quickreply_outlined),
   ('Enquiries', Icons.question_answer_outlined),
+  ('Customers', Icons.people_outline),
   ('Activity Log', Icons.history),
 ];
 
@@ -138,6 +140,9 @@ class AdminPage extends StatelessWidget {
         isStrictOwner: currentRole.value == Role.owner,
         currentUserId: userId,
       );
+    }
+    if (label == 'Customers') {
+      return const CustomerRecordsPage();
     }
     if (label == 'Activity Log') {
       return const ActivityLogPage();
