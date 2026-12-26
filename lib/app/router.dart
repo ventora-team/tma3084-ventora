@@ -276,9 +276,6 @@ class _HomePageState extends State<HomePage> {
                       newComplaints: widget.complaints.newCount,
                       onSelect: (i) => setState(() => _tab = i),
                       onSelectAdmin: (j) => setState(() => _adminSection = j),
-                      onOpenEnquiries: !_ownerSide
-                          ? () => _openEnquiries(context)
-                          : null,
                       onSignOut: widget.onSignOut,
                     ),
                     const VerticalDivider(width: 1),
@@ -295,12 +292,6 @@ class _HomePageState extends State<HomePage> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 actions: [
-                  if (!_ownerSide)
-                    IconButton(
-                      tooltip: 'Enquiries',
-                      icon: const Icon(Icons.question_answer_outlined),
-                      onPressed: () => _openEnquiries(context),
-                    ),
                   IconButton(
                     tooltip: 'Notifications',
                     icon: const Icon(Icons.notifications_outlined),
@@ -345,7 +336,6 @@ class _WideSidebar extends StatelessWidget {
     required this.newComplaints,
     required this.onSelect,
     required this.onSelectAdmin,
-    this.onOpenEnquiries,
     this.onSignOut,
   });
 
@@ -355,7 +345,6 @@ class _WideSidebar extends StatelessWidget {
   final int newComplaints;
   final ValueChanged<int> onSelect;
   final ValueChanged<int> onSelectAdmin;
-  final VoidCallback? onOpenEnquiries;
   final VoidCallback? onSignOut;
 
   @override
@@ -417,12 +406,6 @@ class _WideSidebar extends StatelessWidget {
               ],
             ),
           ),
-          if (onOpenEnquiries != null)
-            ListTile(
-              leading: const Icon(Icons.question_answer_outlined),
-              title: const Text('Enquiries'),
-              onTap: onOpenEnquiries,
-            ),
           ListTile(
             leading: const Icon(Icons.notifications_outlined),
             title: const Text('Notifications'),

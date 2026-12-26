@@ -529,3 +529,23 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `deno test --allow-env` (`ai-reply-draft`, `admin-create-staff`, `admin-set-active`, `admin-reset-password`): `32` passed.
   - Live Android device test (base commit `bbe5a3a`, `10AFBH2K7M006Q4`, `vivo V2507A`, `demo` + `owner`): verified live `ai-reply-draft` reply, `Approve and copy` logging to `communication_log` (`AI`) + `activity_log` (`ai_approval`), Staff `Enquiries` + `History`, Owner `Reply Templates`, and Owner `Complaints` `Release to reply flow` opening `Admin > Reply` + logging `complaint_release`.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/92 (reviewer `TheCruelz`).
+
+---
+
+## AI-028
+
+- **Date:** 26 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** SRS/SDS v1.1 alignment for `FR-17`, `FR-AI-01`, and `FR-AI-02` (`lib/app/router.dart`, `lib/features/ai/data/ai_service.dart`, `lib/features/ai/presentation/reply_page.dart`, `supabase/functions/ai-reply-draft/`, `supabase/migrations/20261226150000_comm_log_trash_purge_schedule.sql`, `test/`, `docs/`)
+- **AI Tool & Model Used:** Antigravity (Gemini)
+- **Specification / Prompt Provided:** Align Nasriq's code, SQL, tests, and docs with Adam's `v1.1` SRS/SDS drafts (`26 Dec 2026`): merge `UI-14` (`Enquiries`) into `UI-16` (`Reply` screen), add server-side complaint rejection in `ai-reply-draft` before quota/Gemini calls (with `released: true` bypass), add landline and compact `+60` redaction tests, schedule `pg_cron` daily purge for 30-day communication log Trash, and align `BACKEND_SUPABASE.md` and `USER_MANUAL.md`.
+- **AI Output Summary:** Removed the separate Staff `Enquiries` icon/sidebar entries in `lib/app/router.dart` (accessed via `Open enquiries` inside `Reply`); added `looksLikeComplaint()` guard returning HTTP `422` (`reason: "complaint"`) before `use_ai_quota` and Gemini calls in `supabase/functions/ai-reply-draft/index.ts` unless `released === true`, plus client `released` passthrough and `'complaint'` error message; added `082-123456`, `+60123456789`, complaint rejection, and `released: true` tests; created `supabase/migrations/20261226150000_comm_log_trash_purge_schedule.sql` (`19:15 UTC` / `03:15 MYT`); updated `test/widget_test.dart`, `test/features/ai/ai_service_test.dart`, `docs/USER_MANUAL.md`, `docs/BACKEND_SUPABASE.md`, `docs/LOGAI.md`, and `docs/LOGTEST.md`.
+- **Human Refinement & Debugging:**
+  - Verified `git stash` transfer cleanly onto `fix/nasriq-v11-sync` off merged `develop` (`8d7dc8b`, PR #92) so `TheCruelz`'s PR #92 approval remained intact.
+  - Formatted `lib/features/ai/data/ai_service.dart` after `dart format --output=none --set-exit-if-changed` flagged wrapping.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed .`: clean (`93` files, `0` changed).
+  - `flutter analyze --no-pub`: no issues found.
+  - `flutter test --no-pub --coverage`: `219` passed, `0` skipped, `60.87%` line coverage (`2897/4759`).
+  - `deno test --allow-env` (`ai-reply-draft`, `admin-create-staff`, `admin-set-active`, `admin-reset-password`): `33` passed, `0` failed.
+  - Follow-up PR opened from `fix/nasriq-v11-sync` to `develop` (reviewer `TheCruelz`).
