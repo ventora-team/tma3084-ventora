@@ -549,3 +549,19 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `flutter test --no-pub --coverage`: `219` passed, `0` skipped, `60.87%` line coverage (`2897/4759`).
   - `deno test --allow-env` (`ai-reply-draft`, `admin-create-staff`, `admin-set-active`, `admin-reset-password`): `33` passed, `0` failed.
   - Follow-up PR opened from `fix/nasriq-v11-sync` to `develop` (reviewer `TheCruelz`).
+
+
+## AI-029
+
+- **Date:** 26 Dec 2026
+- **Owner:** AZ-Stacker (ran the AI and made the fixes); FR-16 owner Faqrullah
+- **Target Feature / Module:** FR-16 customer records: `supabase/migrations/20261226110000_customer_records_fr16.sql` (fixes to PR #91 review)
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** Review comments on PR #91 by AZ-Stacker (blocker: personal data event types not allowed by `activity_log_event_type_check`; phone matching without `canonical_phone()`; incomplete anonymisation of enquiries and communication log), and a request to prepare the fixes on the #91 branch.
+- **AI Output Summary:** Four changes to the unapplied migration: (1) constraint on `activity_log.event_type` extended with `personal_data`, and both request events logged under it; (2) `customer_data_request()` normalises the phone with `canonical_phone()` before lookup; (3) `anonymise_customer()` also clears name and phone in `enquiries` and `communication_log`; (4) the enquiries guard trigger is switched off only for those two updates, because the daily retention job runs with no user and the guard would otherwise refuse them.
+- **Human Refinement & Debugging:**
+  - [To be completed by the reviewer: what was checked by hand, and any change the reviewer rejected.]
+- **Verification & GitHub PR Link:**
+  - Not yet run: the migration has not been applied to a local Supabase or to a test database. The team must run it locally before the live step.
+  - Code and migration diff reviewed against the #91 head `5255dcd`.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/91
