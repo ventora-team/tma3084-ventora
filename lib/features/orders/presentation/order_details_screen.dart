@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/supabase_order_store.dart';
 import '../domain/order.dart';
 import 'new_order_screen.dart';
-import 'dart:typed_data';
 import 'package:printing/printing.dart';
 
 import '../../receipts/receipt_pdf.dart';
