@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/supabase_order_store.dart';
 import '../domain/order.dart';
 import 'new_order_screen.dart';
+
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -82,9 +83,8 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               await getApplicationDocumentsDirectory());
     final path = await _writeReceipt(bytes, dir);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Receipt saved: $path')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Receipt saved: $path')));
   }
 
   String get _receiptName => 'receipt-${o.dbId ?? o.id}.pdf';
