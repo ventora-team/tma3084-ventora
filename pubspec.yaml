@@ -37,6 +37,8 @@ dependencies:
   supabase_flutter: ^2.18.3
   material_ui: ^1.11.1
   file_picker: ^13.6.3
+  pdf: ^3.14.0
+  printing: ^6.0.0
 
 dev_dependencies:
   flutter_test:
