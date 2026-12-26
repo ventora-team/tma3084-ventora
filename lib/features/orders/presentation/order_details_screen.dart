@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/supabase_order_store.dart';
+import '../domain/money.dart';
 import '../domain/order.dart';
+import '../../receipts/receipt_data.dart';
 import 'new_order_screen.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
@@ -30,6 +32,19 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   SupabaseOrderStore get _store => widget.store ?? SupabaseOrderStore();
 
   bool _busy = false;
+
+  /// The items on this order, loaded once from the database (empty if unavailable).
+  late final Future<List<ReceiptLine>> _itemsFuture = _loadItems();
+
+  Future<List<ReceiptLine>> _loadItems() async {
+    final id = o.dbId;
+    if (id == null) return const [];
+    try {
+      return (await _store.fetchReceipt(id)).lines;
+    } catch (_) {
+      return const [];
+    }
+  }
 
   OrderStatus? get _next {
     final i = OrderStatus.values.indexOf(o.status);
@@ -309,6 +324,33 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
             '${o.channel} · ${o.size} · Pickup ${p.day}/${p.month}/${p.year}',
           ),
           const SizedBox(height: 16),
+          Text('Items', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          FutureBuilder<List<ReceiptLine>>(
+            future: _itemsFuture,
+            builder: (context, snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const LinearProgressIndicator();
+              }
+              final items = snap.data ?? const <ReceiptLine>[];
+              if (items.isEmpty) return const Text('No items found.');
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      for (final i in items)
+                        _row(
+                          '${i.name} (${i.size}) x${i.quantity}',
+                          formatRinggit(i.lineTotalSen),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
