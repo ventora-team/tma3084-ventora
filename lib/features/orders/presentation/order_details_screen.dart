@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -5,7 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/supabase_order_store.dart';
 import '../domain/order.dart';
 import 'new_order_screen.dart';
-import 'package:printing/printing.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../receipts/receipt_pdf.dart';
 
@@ -53,18 +56,35 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     }
   }
 
-  /// Opens the receipt in the preview, where staff can print it.
+  /// Writes the receipt PDF into [dir] and returns the file path.
+  Future<String> _writeReceipt(Uint8List bytes, Directory dir) async {
+    await dir.create(recursive: true);
+    final file = File('${dir.path}${Platform.pathSeparator}$_receiptName');
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
+
+  /// Opens the receipt in the PDF viewer on this device, where staff can print it.
   Future<void> _previewReceipt() async {
     final bytes = await _receiptBytes();
     if (bytes == null) return;
-    await Printing.layoutPdf(onLayout: (_) async => bytes, name: _receiptName);
+    final path = await _writeReceipt(bytes, await getTemporaryDirectory());
+    await OpenFilex.open(path);
   }
 
-  /// Saves the receipt as a PDF through the device's save or share option.
+  /// Saves the receipt PDF to Downloads on Windows, or app storage on Android.
   Future<void> _downloadReceipt() async {
     final bytes = await _receiptBytes();
     if (bytes == null) return;
-    await Printing.sharePdf(bytes: bytes, filename: _receiptName);
+    final dir = Platform.isWindows
+        ? Directory('${Platform.environment['USERPROFILE']}\\Downloads')
+        : (await getExternalStorageDirectory() ??
+              await getApplicationDocumentsDirectory());
+    final path = await _writeReceipt(bytes, dir);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Receipt saved: $path')),
+    );
   }
 
   String get _receiptName => 'receipt-${o.dbId ?? o.id}.pdf';
