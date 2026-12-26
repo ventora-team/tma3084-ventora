@@ -4,7 +4,7 @@ TMA3084 Software Engineering Laboratory, UNIMAS, Semester 1, 2026/2027.
 Group G01 T03, team **Ventora**.
 Client: Mawar Cake House, Aiman Mall, Kota Samarahan.
 
-An app for Mawar Cake House staff and owner (Android and web). It records cake orders, deposits and order status, keeps the menu and availability up to date, tracks loyalty points by phone number, drafts replies to customer questions that staff check before sending, and flags complaints to the owner.
+An app for Mawar Cake House staff and owner (Android, Windows, and web). It records cake orders, deposits and order status, keeps the menu and availability up to date, tracks loyalty points by phone number, drafts replies to customer questions that staff check before sending, and flags complaints to the owner.
 
 ## Team
 

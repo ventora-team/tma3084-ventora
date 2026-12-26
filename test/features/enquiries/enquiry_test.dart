@@ -243,5 +243,29 @@ void main() {
       expect(box.commLog.single.channel, CommChannel.whatsapp);
       expect(box.commLog.single.customerPhone, '012-3456789');
     });
+
+    test(
+      'clearLocal resets enquiries, commLog, staff, and loaded state',
+      () async {
+        final box = EnquiryBox(
+          MemoryEnquiryStore(
+            staff: const [StaffAssignee(id: 'staff-1', name: 'Ali')],
+            now: () => fixedNow,
+          ),
+        );
+        await box.load();
+        await box.createEnquiry(message: 'Test');
+        await box.addCommLog(channel: CommChannel.ai, summary: 'Reply');
+
+        box.clearLocal();
+
+        expect(box.enquiries, isEmpty);
+        expect(box.commLog, isEmpty);
+        expect(box.staff, isEmpty);
+        expect(box.loaded, isFalse);
+        expect(box.loading, isFalse);
+        expect(box.loadError, isNull);
+      },
+    );
   });
 }

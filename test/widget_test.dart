@@ -434,6 +434,7 @@ void main() {
       (call) async => null,
     );
     final enquiries = EnquiryBox();
+    var aiApproved = 0;
     Uri? opened;
 
     currentRole.value = Role.staff;
@@ -447,6 +448,7 @@ void main() {
           draft: fakeAi,
           complaints: ComplaintBox(),
           enquiries: enquiries,
+          onAiApproved: () async => aiApproved++,
         ),
       ),
     );
@@ -458,15 +460,28 @@ void main() {
     await t.pageBack();
     await t.pumpAndSettle();
 
+    await t.tap(find.byIcon(Icons.chat_bubble_outline));
+    await t.pumpAndSettle();
+    await paste(t, 'Got pandan cake?');
+    await t.tap(find.text('Draft reply'));
+    await t.pumpAndSettle();
+    await tapText(t, 'Approve and copy');
+    await t.pumpAndSettle();
+    expect(aiApproved, 1);
+    expect(enquiries.commLog.single.channel, CommChannel.ai);
+
+    final msgCtrl = TextEditingController(text: 'Any cakes?');
+    addTearDown(msgCtrl.dispose);
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: ReplyPage(
-            draft: fakeAi,
+            draft: (_) async => throw const AiUnavailable('network'),
             complaints: ComplaintBox(),
-            message: TextEditingController(text: 'Got pandan cake?'),
+            message: msgCtrl,
             released: false,
             onChecked: () {},
+            onApproved: () async => aiApproved++,
             enquiries: enquiries,
             onOpenUrl: (uri) async {
               opened = uri;
@@ -478,14 +493,17 @@ void main() {
     );
     await t.tap(find.text('Draft reply'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Approve and copy'));
+    await tapText(t, templateReplies.first);
+    await t.pump();
+    await tapText(t, 'Approve and copy');
     await t.pumpAndSettle();
-    expect(enquiries.commLog.single.channel, CommChannel.ai);
+    expect(aiApproved, 1);
+    expect(enquiries.commLog.first.channel, CommChannel.template);
 
-    await t.tap(find.text('Open in WhatsApp'));
+    await tapText(t, 'Open in WhatsApp');
     await t.pumpAndSettle();
     expect(opened?.host, 'wa.me');
     expect(enquiries.commLog.first.channel, CommChannel.whatsapp);
-    expect(enquiries.commLog, hasLength(2));
+    expect(enquiries.commLog, hasLength(3));
   });
 }

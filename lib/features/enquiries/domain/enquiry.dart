@@ -499,4 +499,14 @@ class EnquiryBox extends ChangeNotifier {
     if (i >= 0) _commLog[i] = updated;
     notifyListeners();
   }
+
+  void clearLocal() {
+    _enquiries.clear();
+    _commLog.clear();
+    _staff.clear();
+    loading = false;
+    loaded = false;
+    loadError = null;
+    notifyListeners();
+  }
 }

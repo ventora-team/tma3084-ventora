@@ -165,8 +165,15 @@ class _ReplyPageState extends State<ReplyPage> {
   }
 
   Future<void> _approve() async {
+    final text = _reply.text.trim();
+    if (text.isEmpty) {
+      _say('Enter a reply first.');
+      return;
+    }
     await Clipboard.setData(ClipboardData(text: _reply.text));
-    await widget.onApproved?.call();
+    if (_replyChannel == CommChannel.ai) {
+      await widget.onApproved?.call();
+    }
     await _recordCommLog(_replyChannel, _reply.text);
     if (!mounted) return;
     _say('Copied. Paste it to the customer.');
@@ -328,12 +335,12 @@ class _ReplyPageState extends State<ReplyPage> {
             runSpacing: 8,
             children: [
               FilledButton.icon(
-                onPressed: _approve,
+                onPressed: _busy ? null : _approve,
                 icon: const Icon(Icons.check),
                 label: const Text('Approve and copy'),
               ),
               OutlinedButton.icon(
-                onPressed: _openInWhatsApp,
+                onPressed: _busy ? null : _openInWhatsApp,
                 icon: const Icon(Icons.open_in_new),
                 label: const Text('Open in WhatsApp'),
               ),

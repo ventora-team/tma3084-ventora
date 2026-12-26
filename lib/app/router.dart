@@ -106,6 +106,8 @@ class _HomePageState extends State<HomePage> {
   /// Set when a message comes back from Complaints, so it is not flagged again.
   bool _released = false;
 
+  late final EnquiryBox _enquiries = widget.enquiries ?? EnquiryBox();
+
   @override
   void initState() {
     super.initState();
@@ -156,7 +158,7 @@ class _HomePageState extends State<HomePage> {
         return;
       }
     }
-    final box = widget.enquiries ?? EnquiryBox();
+    final box = _enquiries;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
@@ -215,7 +217,7 @@ class _HomePageState extends State<HomePage> {
     onChecked: () => _released = false,
     onApproved: widget.onAiApproved,
     templates: widget.templates,
-    enquiries: widget.enquiries,
+    enquiries: _enquiries,
     onOpenEnquiries: () => _openEnquiries(context),
   );
 
@@ -234,7 +236,7 @@ class _HomePageState extends State<HomePage> {
       onSectionChanged: (i) => setState(() => _adminSection = i),
       showTabs: !wide,
       templates: widget.templates,
-      enquiries: widget.enquiries,
+      enquiries: _enquiries,
       replyPage: _replyScreen(context),
       currentUserId: _safeCurrentUserId(),
     ),

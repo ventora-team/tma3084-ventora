@@ -358,16 +358,31 @@ class _EnquiriesPageState extends State<EnquiriesPage> {
                     ),
                   ],
                 ),
-                if (!_showHistory)
-                  FilledButton.icon(
-                    onPressed: _saving ? null : _showNewEnquiryDialog,
-                    icon: const Icon(Icons.add),
-                    label: const Text('New enquiry'),
-                  ),
+                Wrap(
+                  spacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Refresh',
+                      onPressed: box.loading || _saving ? null : box.load,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                    if (!_showHistory)
+                      FilledButton.icon(
+                        onPressed: _saving ? null : _showNewEnquiryDialog,
+                        icon: const Icon(Icons.add),
+                        label: const Text('New enquiry'),
+                      ),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 8),
             Text(enquiryRetentionNote, style: theme.textTheme.bodySmall),
+            if (box.loading && box.loaded) ...[
+              const SizedBox(height: 8),
+              const LinearProgressIndicator(),
+            ],
             if (box.loadError != null) ...[
               const SizedBox(height: 8),
               Text(
