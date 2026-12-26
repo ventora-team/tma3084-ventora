@@ -14,6 +14,7 @@ import 'session.dart';
 import '../features/menu/presentation/menu_screen.dart';
 import '../features/orders/presentation/order_list_screen.dart';
 import '../features/ai/presentation/reply_page.dart';
+import '../features/auth/presentation/change_password_screen.dart';
 import '../features/complaints/presentation/complaints_page.dart';
 import '../features/notifications/presentation/alerts_page.dart';
 
@@ -39,7 +40,7 @@ extension on _Section {
     _Section.menu => 'Menu',
     _Section.reply => 'Reply',
     _Section.account => 'Account',
-    _Section.inventory => 'Inventory',
+    _Section.inventory => 'Stock',
     _Section.points => 'Points',
     _Section.complaints => 'Complaints',
     _Section.admin => 'Admin',
@@ -242,7 +243,10 @@ class _HomePageState extends State<HomePage> {
     ),
     _Section.voucher => const VoucherPage(isOwner: false),
     _Section.points => const LoyaltyPage(),
-    _Section.account => _ComingSoon(s.title),
+    _Section.account => ChangePasswordScreen(
+      onDone: () {},
+      onSignOut: widget.onSignOut ?? () {},
+    ),
   };
 
   @override
@@ -432,24 +436,6 @@ class _WideSidebar extends StatelessWidget {
               onTap: onSignOut,
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _ComingSoon extends StatelessWidget {
-  const _ComingSoon(this.name);
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          '$name is not part of Demo 1.',
-          textAlign: TextAlign.center,
-        ),
       ),
     );
   }

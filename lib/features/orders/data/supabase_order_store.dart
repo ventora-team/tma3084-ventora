@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/order.dart';
 import '../domain/pending_payment.dart';
+import '../../receipts/receipt_data.dart';
 
 /// Reads and writes orders in `public.orders` (FR-01, FR-04, FR-05).
 /// Database statuses are mapped to the app's OrderStatus values.
@@ -89,6 +90,67 @@ class SupabaseOrderStore {
         .rpc('points_lookup', params: {'p_phone': phone})
         .timeout(const Duration(seconds: 15));
     return Map<String, dynamic>.from(result as Map);
+  }
+
+  /// Everything a receipt shows (FR-15), in one query plus the points earned.
+  Future<ReceiptData> fetchReceipt(int orderId) async {
+    final row = await _supabase
+        .from('orders')
+        .select(
+          'order_number, customer_name, customer_phone, pickup_at, channel, '
+          'subtotal_sen, discount_sen, sst_rate, sst_sen, grand_total_sen, points_applied, '
+          'vouchers(code), '
+          'order_items(quantity, unit_price_sen, products(name), product_sizes(label)), '
+          'payments(payment_stage, amount_sen, payment_method, status)',
+        )
+        .eq('id', orderId)
+        .single()
+        .timeout(const Duration(seconds: 15));
+
+    final earnedRows = await _supabase
+        .from('points_lots')
+        .select('points')
+        .eq('earned_order_id', orderId)
+        .eq('voided', false)
+        .timeout(const Duration(seconds: 15));
+    final pointsEarned = [
+      for (final e in earnedRows) (e['points'] as num).toInt(),
+    ].fold<int>(0, (a, b) => a + b);
+
+    final voucher = row['vouchers'] as Map?;
+    return ReceiptData(
+      orderNumber: row['order_number'] as String,
+      customerName: (row['customer_name'] as String?) ?? '',
+      customerPhone: (row['customer_phone'] as String?) ?? '',
+      pickupAt: DateTime.parse(row['pickup_at'] as String).toLocal(),
+      channel: row['channel'] as String,
+      lines: [
+        for (final item in (row['order_items'] as List))
+          ReceiptLine(
+            name: ((item['products'] as Map?)?['name'] as String?) ?? '',
+            size: ((item['product_sizes'] as Map?)?['label'] as String?) ?? '',
+            quantity: (item['quantity'] as num).toInt(),
+            unitPriceSen: (item['unit_price_sen'] as num).toInt(),
+          ),
+      ],
+      subtotalSen: (row['subtotal_sen'] as num).toInt(),
+      voucherCode: (voucher?['code'] as String?) ?? '',
+      voucherDiscountSen: (row['discount_sen'] as num?)?.toInt() ?? 0,
+      sstRate: (row['sst_rate'] as num?)?.toInt() ?? 6,
+      sstSen: (row['sst_sen'] as num?)?.toInt() ?? 0,
+      grandTotalSen: (row['grand_total_sen'] as num).toInt(),
+      pointsUsed: (row['points_applied'] as num?)?.toInt() ?? 0,
+      pointsEarned: pointsEarned,
+      payments: [
+        for (final p in (row['payments'] as List))
+          ReceiptPayment(
+            stage: p['payment_stage'] as String,
+            amountSen: (p['amount_sen'] as num).toInt(),
+            method: p['payment_method'] as String,
+            status: p['status'] as String,
+          ),
+      ],
+    );
   }
 
   /// Vouchers that can be used today, for the New order dropdown (FR-10).

@@ -1,10 +1,19 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/supabase_order_store.dart';
+import '../domain/money.dart';
 import '../domain/order.dart';
+import '../../receipts/receipt_data.dart';
 import 'new_order_screen.dart';
+
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../receipts/receipt_pdf.dart';
 
 class OrderDetailsScreen extends StatefulWidget {
   const OrderDetailsScreen({super.key, required this.order, this.store});
@@ -25,10 +34,75 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
 
   bool _busy = false;
 
+  /// The items on this order, loaded once from the database (empty if unavailable).
+  late final Future<List<ReceiptLine>> _itemsFuture = _loadItems();
+
+  Future<List<ReceiptLine>> _loadItems() async {
+    final id = o.dbId;
+    if (id == null) return const [];
+    try {
+      return (await _store.fetchReceipt(id)).lines;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   OrderStatus? get _next {
     final i = OrderStatus.values.indexOf(o.status);
     return i < OrderStatus.values.length - 1 ? OrderStatus.values[i + 1] : null;
   }
+
+  Future<Uint8List?> _receiptBytes() async {
+    final id = o.dbId;
+    if (id == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This order is not saved yet.')),
+      );
+      return null;
+    }
+    try {
+      return await buildReceiptPdf(await _store.fetchReceipt(id));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not make the receipt: $e')),
+        );
+      }
+      return null;
+    }
+  }
+
+  /// Writes the receipt PDF into [dir] and returns the file path.
+  Future<String> _writeReceipt(Uint8List bytes, Directory dir) async {
+    await dir.create(recursive: true);
+    final file = File('${dir.path}${Platform.pathSeparator}$_receiptName');
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
+
+  /// Opens the receipt in the PDF viewer on this device, where staff can print it.
+  Future<void> _previewReceipt() async {
+    final bytes = await _receiptBytes();
+    if (bytes == null) return;
+    final path = await _writeReceipt(bytes, await getTemporaryDirectory());
+    await OpenFilex.open(path);
+  }
+
+  /// Saves the receipt PDF to Downloads on Windows, or app storage on Android.
+  Future<void> _downloadReceipt() async {
+    final bytes = await _receiptBytes();
+    if (bytes == null) return;
+    final dir = Platform.isWindows
+        ? Directory('${Platform.environment['USERPROFILE']}\\Downloads')
+        : (await getExternalStorageDirectory() ??
+              await getApplicationDocumentsDirectory());
+    final path = await _writeReceipt(bytes, dir);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Receipt saved: $path')));
+  }
+
+  String get _receiptName => 'receipt-${o.dbId ?? o.id}.pdf';
 
   /// Saves a status change to the database (FR-04). The screen only changes
   /// after the database accepts it; rule errors from the server are shown.
@@ -246,10 +320,35 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         children: [
           Text(o.customer, style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
-          Text(
-            '${o.channel} · ${o.size} · Pickup ${p.day}/${p.month}/${p.year}',
-          ),
+          Text('${o.channel} · Pickup ${p.day}/${p.month}/${p.year}'),
           const SizedBox(height: 16),
+          Text('Items', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          FutureBuilder<List<ReceiptLine>>(
+            future: _itemsFuture,
+            builder: (context, snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const LinearProgressIndicator();
+              }
+              final items = snap.data ?? const <ReceiptLine>[];
+              if (items.isEmpty) return const Text('No items found.');
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      for (final i in items)
+                        _row(
+                          '${i.name} (${i.size}) x${i.quantity}',
+                          formatRinggit(i.lineTotalSen),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -261,6 +360,28 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 12),
+          Text('Receipt', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _previewReceipt,
+                  icon: const Icon(Icons.receipt_long),
+                  label: const Text('Preview receipt'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _downloadReceipt,
+                  icon: const Icon(Icons.download),
+                  label: const Text('Download PDF'),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           Card(
