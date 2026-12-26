@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../lib/features/receipts/receipt_data.dart';
-import '../../../lib/features/receipts/receipt_pdf.dart';
+import 'package:mawar_cake_house/features/receipts/receipt_data.dart';
+import 'package:mawar_cake_house/features/receipts/receipt_pdf.dart';
 
 ReceiptData _full() => ReceiptData(
   orderNumber: 'MCH-2026-12-0001',
