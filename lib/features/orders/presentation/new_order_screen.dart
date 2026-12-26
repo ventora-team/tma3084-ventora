@@ -449,7 +449,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-              isExpanded: true,
+            isExpanded: true,
             initialValue: _channel,
             decoration: const InputDecoration(labelText: 'Channel'),
             items: [
@@ -559,7 +559,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           Text('Payment', style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
-              isExpanded: true,
+            isExpanded: true,
             initialValue: mode,
             decoration: const InputDecoration(labelText: 'Payment now'),
             items: [
