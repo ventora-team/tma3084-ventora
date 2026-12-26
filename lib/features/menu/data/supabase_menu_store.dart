@@ -17,8 +17,9 @@ class SupabaseMenuStore implements MenuStore {
     final rows = await _supabase
         .from('products')
         .select(
-          'id, name, description, category, available, unit, remove_by, points_value, '
-          'product_sizes(id, label, price_sen)',
+          'id, name, description, category, available, unit, display_unit, remove_by, '
+          'points_value, product_sizes(id, label, price_sen, pricing_basis, '
+          'pack_weight_g, points_per_pack, active, sort_order)',
         )
         .order('id')
         .timeout(_timeout);
@@ -55,24 +56,24 @@ class SupabaseMenuStore implements MenuStore {
   }
 
   @override
-  Future<void> insertStandardSize(String productId, int priceSen) async {
-    await _supabase
+  Future<int> insertSize(String productId, ProductSize size) async {
+    final row = await _supabase
         .from('product_sizes')
-        .insert({
-          'product_id': productId,
-          'label': kStandardSizeLabel,
-          'price_sen': priceSen,
-          'sort_order': 0,
-        })
+        .insert(_sizeData(productId, size))
+        .select('id')
+        .single()
         .timeout(_timeout);
+    return (row['id'] as num).toInt();
   }
 
   @override
-  Future<void> updateSizePrice(int sizeId, int priceSen) async {
+  Future<void> updateSize(ProductSize size) async {
+    final id = size.id;
+    if (id == null) return;
     await _supabase
         .from('product_sizes')
-        .update({'price_sen': priceSen})
-        .eq('id', sizeId)
+        .update(_sizeData(null, size))
+        .eq('id', id)
         .timeout(_timeout);
   }
 
@@ -85,25 +86,47 @@ class SupabaseMenuStore implements MenuStore {
         .timeout(_timeout);
   }
 
+  /// Columns written to `product_sizes`. A weight pack stores its pack weight in grams;
+  /// a count pack stores none.
+  static Map<String, dynamic> _sizeData(String? productId, ProductSize s) =>
+      <String, dynamic>{
+        if (productId != null) 'product_id': productId,
+        'label': s.label,
+        'price_sen': s.priceSen,
+        'pricing_basis': s.pricingBasis,
+        'pack_weight_g': s.isWeightPack ? s.packWeightG : null,
+        'points_per_pack': s.pointsPerPack,
+        'active': s.active,
+        'sort_order': s.sortOrder,
+      };
+
+  static ProductSize _sizeFromRow(Map<String, dynamic> s) => ProductSize(
+        id: (s['id'] as num?)?.toInt(),
+        label: s['label'] as String? ?? '',
+        priceSen: (s['price_sen'] as num?)?.toInt() ?? 0,
+        pricingBasis: s['pricing_basis'] as String? ?? kPricingCount,
+        packWeightG: (s['pack_weight_g'] as num?)?.toInt(),
+        pointsPerPack: (s['points_per_pack'] as num?)?.toInt() ?? 0,
+        active: s['active'] as bool? ?? true,
+        sortOrder: (s['sort_order'] as num?)?.toInt() ?? 0,
+      );
+
   static MenuItem _fromRow(Map<String, dynamic> row) {
-    final sizes = (row['product_sizes'] as List?) ?? const [];
-    Map<String, dynamic>? standard;
-    for (final s in sizes) {
-      if (s is Map && s['label'] == kStandardSizeLabel) {
-        standard = Map<String, dynamic>.from(s);
-        break;
-      }
-    }
+    final rawSizes = (row['product_sizes'] as List?) ?? const [];
+    final sizes = [
+      for (final s in rawSizes)
+        if (s is Map) _sizeFromRow(Map<String, dynamic>.from(s)),
+    ]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     final removeRaw = row['remove_by'] as String?;
     return MenuItem(
       id: row['id'].toString(),
-      sizeId: (standard?['id'] as num?)?.toInt(),
       name: row['name'] as String,
       category: row['category'] as String,
       description: row['description'] as String? ?? '',
-      priceSen: (standard?['price_sen'] as num?)?.toInt(),
+      sizes: sizes,
       removeBy: removeRaw == null ? null : DateTime.parse(removeRaw),
       unit: row['unit'] as String? ?? 'pcs',
+      displayUnit: row['display_unit'] as String? ?? 'g',
       available: row['available'] as bool? ?? true,
       pointsValue: (row['points_value'] as num?)?.toInt() ?? 0,
     );

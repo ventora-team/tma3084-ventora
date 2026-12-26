@@ -1,11 +1,53 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'supabase_menu_store.dart';
 
 const kMenuCategories = ['Limited', 'Cake', 'Cookie', 'Special'];
 
 const kUnassignedCategory = 'Unassigned';
 
-/// Size label for the single price until FR-02 adds real sizes.
+/// Label for the single price of an item saved before sizes were added (FR-02).
 const kStandardSizeLabel = 'Standard';
+
+/// Pricing basis of a size (SRS v1.1 FR-06): a count pack, or a fixed weight pack.
+const kPricingCount = 'count';
+const kPricingWeight = 'weight';
+
+/// One size of a product (product_sizes). Each size has its own price and points per pack.
+class ProductSize {
+  ProductSize({
+    this.id,
+    required this.label,
+    required this.priceSen,
+    this.pricingBasis = kPricingCount,
+    this.packWeightG,
+    this.pointsPerPack = 0,
+    this.active = true,
+    this.sortOrder = 0,
+  });
+
+  /// product_sizes.id. Null until the size is saved.
+  int? id;
+  String label;
+
+  /// Price per pack in sen (integer money).
+  int priceSen;
+
+  /// kPricingCount or kPricingWeight.
+  String pricingBasis;
+
+  /// Weight of one pack in whole grams. Only for weight packs.
+  int? packWeightG;
+
+  /// Whole points per pack (FR-09). Not affected by price.
+  int pointsPerPack;
+
+  /// A switched-off size is hidden from the QR menu and cannot be ordered.
+  bool active;
+  int sortOrder;
+
+  bool get isWeightPack => pricingBasis == kPricingWeight;
+}
 
 class MenuItem {
   MenuItem({
@@ -14,19 +56,26 @@ class MenuItem {
     required this.category,
     this.description = '',
     this.stock,
-    this.priceSen,
+    List<ProductSize>? sizes,
+    int? priceSen,
+    int? sizeId,
     this.removeBy,
     this.unit = 'pcs',
+    this.displayUnit = 'g',
     this.available = true,
-    this.sizeId,
     this.pointsValue = 0,
-  });
+  }) : sizes = sizes ??
+            [
+              if (priceSen != null)
+                ProductSize(
+                  id: sizeId,
+                  label: kStandardSizeLabel,
+                  priceSen: priceSen,
+                ),
+            ];
 
   /// products.id as text. Empty for an item not yet saved.
   final String id;
-
-  /// product_sizes.id of the Standard price row, if one exists.
-  final int? sizeId;
 
   String name;
   String category;
@@ -35,17 +84,42 @@ class MenuItem {
   /// Kept in memory only until FR-07 adds batches.
   int? stock;
 
-  /// Price in sen (integer money).
-  int? priceSen;
+  /// The sizes of this product, in display order. Empty when no size is set.
+  List<ProductSize> sizes;
+
   DateTime? removeBy;
 
-  /// Points earned per unit sold (FR-09). Whole points, 0 means none.
-  int pointsValue;
-
-  /// Unit from the units list (kg, pcs, ...).
+  /// Unit from the units list (kg, pcs, ...). Kept until the units screens are replaced.
   String unit;
 
+  /// g or kg, for showing weights on the menu and receipts (SRS v1.1 FR-06).
+  String displayUnit;
+
+  /// Legacy per-product points value (FR-09). Points are per size now; kept so the
+  /// current menu form still works until the sizes form is built.
+  int pointsValue;
+
   bool available;
+
+  /// First size, or null when there are none. Used by screens that still show one price.
+  ProductSize? get primarySize => sizes.isEmpty ? null : sizes.first;
+
+  /// product_sizes.id of the first size, if it is saved.
+  int? get sizeId => primarySize?.id;
+
+  /// Price in sen of the first size. Null when no size is set.
+  int? get priceSen => primarySize?.priceSen;
+
+  /// Sets the price of the first size. A null value removes all sizes.
+  set priceSen(int? value) {
+    if (value == null) {
+      sizes.clear();
+    } else if (sizes.isEmpty) {
+      sizes.add(ProductSize(label: kStandardSizeLabel, priceSen: value));
+    } else {
+      sizes.first.priceSen = value;
+    }
+  }
 
   /// Price in ringgit for display. Null when no price is set.
   double? get price => priceSen == null ? null : priceSen! / 100;
@@ -68,8 +142,10 @@ abstract class MenuStore {
   Future<String> insertProduct(Map<String, dynamic> data);
   Future<void> updateProduct(String id, Map<String, dynamic> data);
   Future<void> updateCategory(String from, String to);
-  Future<void> insertStandardSize(String productId, int priceSen);
-  Future<void> updateSizePrice(int sizeId, int priceSen);
+
+  /// Inserts a size and returns its product_sizes.id.
+  Future<int> insertSize(String productId, ProductSize size);
+  Future<void> updateSize(ProductSize size);
   Future<void> deleteSize(int sizeId);
 }
 
@@ -82,18 +158,34 @@ class MenuRepository {
   // Shared by every screen. Refreshed by fetchItems().
   static List<MenuItem> _items = [];
 
+  // Size ids as they were in the database at the last fetch or save, per product.
+  // Kept apart from _items because the form edits those same objects in place.
+  static final Map<String, Set<int>> _knownSizeIds = {};
+
+  /// Clears the shared cache. For tests only.
+  @visibleForTesting
+  static void resetCacheForTests() {
+    _items = [];
+    _knownSizeIds.clear();
+  }
+
   Future<List<MenuItem>> fetchItems() async {
     final stockById = {for (final i in _items) i.id: i.stock};
     final fetched = await _store.fetchAll();
+    _knownSizeIds.clear();
     for (final i in fetched) {
       i.stock = stockById[i.id];
+      _knownSizeIds[i.id] = {
+        for (final s in i.sizes)
+          if (s.id != null) s.id!,
+      };
     }
     _items = fetched;
     return List.unmodifiable(_items);
   }
 
-  /// Creates or updates an item and its Standard price.
-  /// A blank price removes the Standard price row.
+  /// Creates or updates an item and all of its sizes.
+  /// Sizes removed from the item are deleted. Sizes are saved in list order.
   Future<void> save(MenuItem item) async {
     final data = productData(item);
     var productId = item.id;
@@ -103,15 +195,26 @@ class MenuRepository {
       await _store.updateProduct(productId, data);
     }
 
-    final price = item.priceSen;
-    final sizeId = item.sizeId;
-    if (price == null) {
-      if (sizeId != null) await _store.deleteSize(sizeId);
-    } else if (sizeId == null) {
-      await _store.insertStandardSize(productId, price);
-    } else {
-      await _store.updateSizePrice(sizeId, price);
+    final previous = _knownSizeIds[productId] ?? <int>{};
+    final current = <int>{};
+    for (var i = 0; i < item.sizes.length; i++) {
+      final size = item.sizes[i];
+      size.sortOrder = i;
+      final id = size.id;
+      if (id == null) {
+        size.id = await _store.insertSize(productId, size);
+      } else {
+        await _store.updateSize(size);
+      }
+      current.add(size.id!);
     }
+
+    for (final id in previous) {
+      if (!current.contains(id)) {
+        await _store.deleteSize(id);
+      }
+    }
+    _knownSizeIds[productId] = current;
   }
 
   Future<void> setAvailable(MenuItem item, bool available) =>
@@ -139,6 +242,7 @@ class MenuRepository {
     'category': item.category,
     'available': item.available,
     'unit': item.unit,
+    'display_unit': item.displayUnit,
     'remove_by': item.removeBy == null ? null : dateOnly(item.removeBy!),
     'points_value': item.pointsValue,
   };

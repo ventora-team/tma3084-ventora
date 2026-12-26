@@ -31,14 +31,17 @@ class FakeMenuStore implements MenuStore {
     calls.add('updateCategory:$from>$to');
   }
 
+  int _nextSizeId = 100;
+
   @override
-  Future<void> insertStandardSize(String productId, int priceSen) async {
-    calls.add('insertSize:$productId:$priceSen');
+  Future<int> insertSize(String productId, ProductSize size) async {
+    calls.add('insertSize:$productId:${size.priceSen}');
+    return _nextSizeId++;
   }
 
   @override
-  Future<void> updateSizePrice(int sizeId, int priceSen) async {
-    calls.add('updateSize:$sizeId:$priceSen');
+  Future<void> updateSize(ProductSize size) async {
+    calls.add('updateSize:${size.id}:${size.priceSen}');
   }
 
   @override
@@ -48,6 +51,8 @@ class FakeMenuStore implements MenuStore {
 }
 
 void main() {
+  setUp(MenuRepository.resetCacheForTests);
+
   group('parsePriceSen', () {
     test('converts ringgit to sen', () {
       expect(parsePriceSen('10'), 1000);
@@ -132,10 +137,58 @@ void main() {
     );
 
     test('clearing the price deletes the Standard size', () async {
-      final store = FakeMenuStore();
-      await MenuRepository(store)
-          .save(MenuItem(id: '5', name: 'Cake', category: 'Cake', sizeId: 9));
+      final store = FakeMenuStore([
+        MenuItem(id: '5', name: 'Cake', category: 'Cake', priceSen: 1000, sizeId: 9),
+      ]);
+      final repo = MenuRepository(store);
+      await repo.fetchItems();
+      store.calls.clear();
+
+      await repo.save(MenuItem(id: '5', name: 'Cake', category: 'Cake'));
       expect(store.calls, ['updateProduct:5', 'deleteSize:9']);
+    });
+
+    test('a size removed from the cached item is still deleted', () async {
+      final store = FakeMenuStore([
+        MenuItem(
+          id: '5',
+          name: 'Cake',
+          category: 'Cake',
+          sizes: [
+            ProductSize(id: 9, label: 'Small', priceSen: 600),
+            ProductSize(id: 10, label: 'Large', priceSen: 1000),
+          ],
+        ),
+      ]);
+      final repo = MenuRepository(store);
+      final cached = (await repo.fetchItems()).first;
+      store.calls.clear();
+
+      // The form edits the same object the cache holds.
+      cached.sizes.removeLast();
+      await repo.save(cached);
+
+      expect(store.calls, ['updateProduct:5', 'updateSize:9:600', 'deleteSize:10']);
+    });
+
+    test('a new size on an existing item is inserted with its points', () async {
+      final store = FakeMenuStore([
+        MenuItem(
+          id: '5',
+          name: 'Cake',
+          category: 'Cake',
+          sizes: [ProductSize(id: 9, label: 'Small', priceSen: 600)],
+        ),
+      ]);
+      final repo = MenuRepository(store);
+      final cached = (await repo.fetchItems()).first;
+      store.calls.clear();
+
+      cached.sizes.add(ProductSize(label: 'Large', priceSen: 1000, pointsPerPack: 2));
+      await repo.save(cached);
+
+      expect(store.calls, ['updateProduct:5', 'updateSize:9:600', 'insertSize:5:1000']);
+      expect(cached.sizes.last.id, 100);
     });
 
     test('setting a price on an item with no size inserts one', () async {
@@ -171,6 +224,7 @@ void main() {
         'category': 'Cake',
         'available': true,
         'unit': 'kg',
+        'display_unit': 'g',
         'remove_by': '2027-01-05',
         'points_value': 0,
       });
