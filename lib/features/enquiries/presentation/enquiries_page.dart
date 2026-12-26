@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/enquiry.dart';
+import '../domain/whatsapp_link.dart';
 
 /// Filter mode for enquiries list.
 enum _EnquiryFilter { all, open, resolved }
@@ -16,6 +17,7 @@ class EnquiriesPage extends StatefulWidget {
     required this.isManager,
     required this.isStrictOwner,
     required this.currentUserId,
+    this.onOpenUrl,
   });
 
   final EnquiryBox enquiries;
@@ -27,6 +29,7 @@ class EnquiriesPage extends StatefulWidget {
   final bool isStrictOwner;
 
   final String currentUserId;
+  final Future<bool> Function(Uri uri)? onOpenUrl;
 
   @override
   State<EnquiriesPage> createState() => _EnquiriesPageState();
@@ -118,6 +121,7 @@ class _EnquiriesPageState extends State<EnquiriesPage> {
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String?>(
                     initialValue: assignedTo,
+                    isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Assign to',
                       border: OutlineInputBorder(),
@@ -207,6 +211,7 @@ class _EnquiriesPageState extends State<EnquiriesPage> {
                 widget.enquiries.activeStaff.any((s) => s.id == selected)
                 ? selected
                 : null,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Staff member',
               border: OutlineInputBorder(),
@@ -260,6 +265,26 @@ class _EnquiriesPageState extends State<EnquiriesPage> {
     }
   }
 
+  Future<void> _openInWhatsApp(Enquiry e) async {
+    final greeting = e.customerName != null
+        ? 'Hi ${e.customerName}, regarding your enquiry ${e.reference}: '
+        : 'Hi, regarding your enquiry ${e.reference}: ';
+    final uri = buildWhatsAppUri(phone: e.customerPhone, text: greeting);
+    final launched = await (widget.onOpenUrl ?? openExternalUri)(uri);
+    if (!launched) {
+      if (mounted) _say('Could not open WhatsApp.');
+      return;
+    }
+    try {
+      await widget.enquiries.addCommLog(
+        enquiryId: e.id,
+        channel: CommChannel.whatsapp,
+        summary: 'Opened WhatsApp for ${e.reference}',
+        customerPhone: e.customerPhone,
+      );
+    } catch (_) {}
+  }
+
   List<Enquiry> _filteredEnquiries() {
     return widget.enquiries.enquiries.where((e) {
       return switch (_statusFilter) {
@@ -308,106 +333,118 @@ class _EnquiriesPageState extends State<EnquiriesPage> {
       listenable: widget.enquiries,
       builder: (context, _) {
         final box = widget.enquiries;
-        return Padding(
+        return ListView(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Enquiries'),
-                        selected: !_showHistory,
-                        onSelected: (_) => setState(() => _showHistory = false),
-                      ),
-                      const SizedBox(width: 8),
-                      ChoiceChip(
-                        label: const Text('History'),
-                        selected: _showHistory,
-                        onSelected: (_) => setState(() => _showHistory = true),
-                      ),
-                    ],
-                  ),
-                  if (!_showHistory)
-                    FilledButton.icon(
-                      onPressed: _saving ? null : _showNewEnquiryDialog,
-                      icon: const Icon(Icons.add),
-                      label: const Text('New enquiry'),
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Enquiries'),
+                      selected: !_showHistory,
+                      onSelected: (_) => setState(() => _showHistory = false),
                     ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(enquiryRetentionNote, style: theme.textTheme.bodySmall),
-              if (box.loadError != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  box.loadError!,
-                  style: TextStyle(color: theme.colorScheme.error),
+                    ChoiceChip(
+                      label: const Text('History'),
+                      selected: _showHistory,
+                      onSelected: (_) => setState(() => _showHistory = true),
+                    ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Refresh',
+                      onPressed: box.loading || _saving ? null : box.load,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                    if (!_showHistory)
+                      FilledButton.icon(
+                        onPressed: _saving ? null : _showNewEnquiryDialog,
+                        icon: const Icon(Icons.add),
+                        label: const Text('New enquiry'),
+                      ),
+                  ],
                 ),
               ],
-              const SizedBox(height: 12),
-              if (box.loading && !box.loaded)
-                const Expanded(
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (!_showHistory)
-                Expanded(child: _buildEnquiriesList())
-              else
-                Expanded(child: _buildHistoryList()),
+            ),
+            const SizedBox(height: 8),
+            Text(enquiryRetentionNote, style: theme.textTheme.bodySmall),
+            if (box.loading && box.loaded) ...[
+              const SizedBox(height: 8),
+              const LinearProgressIndicator(),
             ],
-          ),
+            if (box.loadError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                box.loadError!,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 12),
+            if (box.loading && !box.loaded)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (!_showHistory)
+              ..._buildEnquiriesSection()
+            else
+              ..._buildHistorySection(),
+          ],
         );
       },
     );
   }
 
-  Widget _buildEnquiriesList() {
+  List<Widget> _buildEnquiriesSection() {
     final items = _filteredEnquiries();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 8,
-          children: [
-            ChoiceChip(
-              label: const Text('All'),
-              selected: _statusFilter == _EnquiryFilter.all,
-              onSelected: (_) =>
-                  setState(() => _statusFilter = _EnquiryFilter.all),
-            ),
-            ChoiceChip(
-              label: const Text('Open'),
-              selected: _statusFilter == _EnquiryFilter.open,
-              onSelected: (_) =>
-                  setState(() => _statusFilter = _EnquiryFilter.open),
-            ),
-            ChoiceChip(
-              label: const Text('Resolved'),
-              selected: _statusFilter == _EnquiryFilter.resolved,
-              onSelected: (_) =>
-                  setState(() => _statusFilter = _EnquiryFilter.resolved),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: items.isEmpty
-              ? const Center(child: Text('No enquiries found.'))
-              : ListView.separated(
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) => _enquiryCard(items[index]),
-                ),
-        ),
-      ],
-    );
+    return [
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          ChoiceChip(
+            label: const Text('All'),
+            selected: _statusFilter == _EnquiryFilter.all,
+            onSelected: (_) =>
+                setState(() => _statusFilter = _EnquiryFilter.all),
+          ),
+          ChoiceChip(
+            label: const Text('Open'),
+            selected: _statusFilter == _EnquiryFilter.open,
+            onSelected: (_) =>
+                setState(() => _statusFilter = _EnquiryFilter.open),
+          ),
+          ChoiceChip(
+            label: const Text('Resolved'),
+            selected: _statusFilter == _EnquiryFilter.resolved,
+            onSelected: (_) =>
+                setState(() => _statusFilter = _EnquiryFilter.resolved),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      if (items.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 32),
+          child: Center(child: Text('No enquiries found.')),
+        )
+      else
+        for (final item in items) ...[
+          _enquiryCard(item),
+          const SizedBox(height: 8),
+        ],
+    ];
   }
 
   Widget _enquiryCard(Enquiry e) {
@@ -451,6 +488,7 @@ class _EnquiriesPageState extends State<EnquiriesPage> {
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
+              runSpacing: 4,
               children: [
                 if (widget.isManager)
                   TextButton(
@@ -481,6 +519,11 @@ class _EnquiriesPageState extends State<EnquiriesPage> {
                           ),
                     child: const Text('Reopen'),
                   ),
+                TextButton.icon(
+                  onPressed: _saving ? null : () => _openInWhatsApp(e),
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  label: const Text('Open in WhatsApp'),
+                ),
               ],
             ),
           ],
@@ -489,141 +532,134 @@ class _EnquiriesPageState extends State<EnquiriesPage> {
     );
   }
 
-  Widget _buildHistoryList() {
+  List<Widget> _buildHistorySection() {
     final items = _filteredLog();
     final now = DateTime.now();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            ChoiceChip(
-              label: const Text('All types'),
-              selected: _channelFilter == null,
-              onSelected: (_) => setState(() => _channelFilter = null),
-            ),
-            for (final c in CommChannel.values)
-              ChoiceChip(
-                label: Text(c.label),
-                selected: _channelFilter == c,
-                onSelected: (_) => setState(() => _channelFilter = c),
-              ),
-            ChoiceChip(
-              label: const Text('Any date'),
-              selected: _dateFilter == _DateFilter.any,
-              onSelected: (_) => setState(() => _dateFilter = _DateFilter.any),
-            ),
-            ChoiceChip(
-              label: const Text('Today'),
-              selected: _dateFilter == _DateFilter.today,
-              onSelected: (_) =>
-                  setState(() => _dateFilter = _DateFilter.today),
-            ),
-            ChoiceChip(
-              label: const Text('Last 7 days'),
-              selected: _dateFilter == _DateFilter.last7Days,
-              onSelected: (_) =>
-                  setState(() => _dateFilter = _DateFilter.last7Days),
-            ),
-            if (widget.isStrictOwner)
-              FilterChip(
-                label: const Text('Trash (30d)'),
-                selected: _showTrash,
-                onSelected: (v) => setState(() => _showTrash = v),
-              ),
-          ],
-        ),
-        if (widget.isManager && widget.enquiries.staff.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String?>(
-            initialValue: _staffFilter,
-            decoration: const InputDecoration(
-              labelText: 'Filter by staff',
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-            items: [
-              const DropdownMenuItem<String?>(
-                value: null,
-                child: Text('All staff'),
-              ),
-              for (final s in widget.enquiries.staff)
-                DropdownMenuItem<String?>(value: s.id, child: Text(s.name)),
-            ],
-            onChanged: (v) => setState(() => _staffFilter = v),
+    return [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ChoiceChip(
+            label: const Text('All types'),
+            selected: _channelFilter == null,
+            onSelected: (_) => setState(() => _channelFilter = null),
           ),
+          for (final c in CommChannel.values)
+            ChoiceChip(
+              label: Text(c.label),
+              selected: _channelFilter == c,
+              onSelected: (_) => setState(() => _channelFilter = c),
+            ),
+          ChoiceChip(
+            label: const Text('Any date'),
+            selected: _dateFilter == _DateFilter.any,
+            onSelected: (_) => setState(() => _dateFilter = _DateFilter.any),
+          ),
+          ChoiceChip(
+            label: const Text('Today'),
+            selected: _dateFilter == _DateFilter.today,
+            onSelected: (_) => setState(() => _dateFilter = _DateFilter.today),
+          ),
+          ChoiceChip(
+            label: const Text('Last 7 days'),
+            selected: _dateFilter == _DateFilter.last7Days,
+            onSelected: (_) =>
+                setState(() => _dateFilter = _DateFilter.last7Days),
+          ),
+          if (widget.isStrictOwner)
+            FilterChip(
+              label: const Text('Trash (30d)'),
+              selected: _showTrash,
+              onSelected: (v) => setState(() => _showTrash = v),
+            ),
         ],
-        const SizedBox(height: 12),
-        Expanded(
-          child: items.isEmpty
-              ? Center(
-                  child: Text(
-                    _showTrash
-                        ? 'Trash is empty.'
-                        : 'No communication history found.',
-                  ),
-                )
-              : ListView.separated(
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final entry = items[index];
-                    final daysLeft = entry.daysLeftInTrash(now);
-                    final meta = <String>[
-                      entry.channel.label,
-                      widget.enquiries.staffName(entry.actorId),
-                      if (entry.customerPhone != null) entry.customerPhone!,
-                      _formatDate(entry.createdAt),
-                      if (entry.isDeleted && daysLeft != null)
-                        'Trash: ${daysLeft}d left',
-                    ];
-                    return Card(
-                      child: ListTile(
-                        title: Text(entry.summary),
-                        subtitle: Text(meta.join(' · ')),
-                        trailing: widget.isStrictOwner
-                            ? (entry.isDeleted
-                                  ? TextButton(
-                                      onPressed: _saving
-                                          ? null
-                                          : () => _runAction(
-                                              () => widget.enquiries
-                                                  .restoreCommLog(
-                                                    entry.id,
-                                                    isStrictOwner:
-                                                        widget.isStrictOwner,
-                                                  ),
-                                              'Could not restore entry.',
-                                            ),
-                                      child: const Text('Restore'),
-                                    )
-                                  : IconButton(
-                                      tooltip: 'Move to Trash',
-                                      icon: const Icon(Icons.delete_outline),
-                                      onPressed: _saving
-                                          ? null
-                                          : () => _runAction(
-                                              () => widget.enquiries
-                                                  .softDeleteCommLog(
-                                                    entry.id,
-                                                    isStrictOwner:
-                                                        widget.isStrictOwner,
-                                                    ownerId:
-                                                        widget.currentUserId,
-                                                  ),
-                                              'Could not delete entry.',
-                                            ),
-                                    ))
-                            : null,
-                      ),
-                    );
-                  },
-                ),
+      ),
+      if (widget.isManager && widget.enquiries.staff.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String?>(
+          initialValue: _staffFilter,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'Filter by staff',
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
+          items: [
+            const DropdownMenuItem<String?>(
+              value: null,
+              child: Text('All staff'),
+            ),
+            for (final s in widget.enquiries.staff)
+              DropdownMenuItem<String?>(value: s.id, child: Text(s.name)),
+          ],
+          onChanged: (v) => setState(() => _staffFilter = v),
         ),
       ],
+      const SizedBox(height: 12),
+      if (items.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: Center(
+            child: Text(
+              _showTrash
+                  ? 'Trash is empty.'
+                  : 'No communication history found.',
+            ),
+          ),
+        )
+      else
+        for (final entry in items) ...[
+          _historyCard(entry, now),
+          const SizedBox(height: 8),
+        ],
+    ];
+  }
+
+  Widget _historyCard(CommLogEntry entry, DateTime now) {
+    final daysLeft = entry.daysLeftInTrash(now);
+    final meta = <String>[
+      entry.channel.label,
+      widget.enquiries.staffName(entry.actorId),
+      if (entry.customerPhone != null) entry.customerPhone!,
+      _formatDate(entry.createdAt),
+      if (entry.isDeleted && daysLeft != null) 'Trash: ${daysLeft}d left',
+    ];
+    return Card(
+      child: ListTile(
+        title: Text(entry.summary),
+        subtitle: Text(meta.join(' · ')),
+        trailing: widget.isStrictOwner
+            ? (entry.isDeleted
+                  ? TextButton(
+                      onPressed: _saving
+                          ? null
+                          : () => _runAction(
+                              () => widget.enquiries.restoreCommLog(
+                                entry.id,
+                                isStrictOwner: widget.isStrictOwner,
+                              ),
+                              'Could not restore entry.',
+                            ),
+                      child: const Text('Restore'),
+                    )
+                  : IconButton(
+                      tooltip: 'Move to Trash',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: _saving
+                          ? null
+                          : () => _runAction(
+                              () => widget.enquiries.softDeleteCommLog(
+                                entry.id,
+                                isStrictOwner: widget.isStrictOwner,
+                                ownerId: widget.currentUserId,
+                              ),
+                              'Could not delete entry.',
+                            ),
+                    ))
+            : null,
+      ),
     );
   }
 }

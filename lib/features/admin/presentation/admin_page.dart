@@ -19,6 +19,7 @@ const adminSections = <(String, IconData)>[
   ('Inventory', Icons.inventory_2_outlined),
   ('Points Configuration', Icons.stars_outlined),
   ('Voucher', Icons.local_offer_outlined),
+  ('Reply', Icons.chat_bubble_outline),
   ('Reply Templates', Icons.quickreply_outlined),
   ('Enquiries', Icons.question_answer_outlined),
   ('Activity Log', Icons.history),
@@ -37,6 +38,8 @@ class AdminPage extends StatelessWidget {
     required this.showTabs,
     this.templates,
     this.enquiries,
+    this.replyPage,
+    this.currentUserId,
   });
 
   final int section;
@@ -44,6 +47,8 @@ class AdminPage extends StatelessWidget {
   final bool showTabs;
   final TemplateBox? templates;
   final EnquiryBox? enquiries;
+  final Widget? replyPage;
+  final String? currentUserId;
 
   @override
   Widget build(BuildContext context) {
@@ -124,6 +129,9 @@ class AdminPage extends StatelessWidget {
     if (label == 'Voucher') {
       return VoucherPage(isOwner: currentRole.value.isManager);
     }
+    if (label == 'Reply') {
+      return replyPage ?? const Center(child: Text('Reply is not available.'));
+    }
     if (label == 'Reply Templates') {
       return ReplyTemplatesPage(
         templates: templates ?? TemplateBox(),
@@ -131,7 +139,7 @@ class AdminPage extends StatelessWidget {
       );
     }
     if (label == 'Enquiries') {
-      final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
+      final userId = currentUserId ?? _safeCurrentUserId();
       return EnquiriesPage(
         enquiries: enquiries ?? EnquiryBox(),
         isManager: currentRole.value.isManager,
@@ -144,5 +152,13 @@ class AdminPage extends StatelessWidget {
     }
 
     return Center(child: Text('$label is not built yet.'));
+  }
+
+  static String _safeCurrentUserId() {
+    try {
+      return Supabase.instance.client.auth.currentUser?.id ?? '';
+    } catch (_) {
+      return '';
+    }
   }
 }

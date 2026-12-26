@@ -152,6 +152,7 @@ class _ReplyTemplatesPageState extends State<ReplyTemplatesPage> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<int?>(
                   initialValue: categoryId,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Category',
                     border: OutlineInputBorder(),
@@ -388,8 +389,9 @@ class _ReplyTemplatesPageState extends State<ReplyTemplatesPage> {
                         Text(t.body),
                         if (widget.canEdit) ...[
                           const SizedBox(height: 4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
+                          Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 8,
                             children: [
                               TextButton.icon(
                                 onPressed: _saving

@@ -127,6 +127,8 @@ class MawarApp extends StatelessWidget {
           ? ChangePasswordScreen(
               onDone: () => mustChangePassword.value = false,
               onSignOut: () async {
+                complaints.clearLocal();
+                enquiries?.clearLocal();
                 mustChangePassword.value = false;
                 currentRole.value = Role.staff;
                 await auth.signOut();
@@ -141,6 +143,7 @@ class MawarApp extends StatelessWidget {
               onAiApproved: logAiApproval,
               onSignOut: () async {
                 complaints.clearLocal();
+                enquiries?.clearLocal();
                 currentRole.value = Role.staff;
                 mustChangePassword.value = false;
                 await auth.signOut();

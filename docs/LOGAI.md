@@ -435,7 +435,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `dart format --output=none --set-exit-if-changed`: clean on all changed and added files.
   - `flutter analyze --no-pub`: no issues found.
   - `flutter test --no-pub test/features/enquiries/enquiry_test.dart`: 6/6 passed.
-  - Issue: #68. Branch: `feature/FR-17-enquiries` (local, uncommitted).
+  - Issue: #68. PR: https://github.com/ventora-team/tma3084-ventora/pull/73 (merged `1755721`; migration `20261223120000` applied live 23 Dec). Reviewer: Zulirfan (`TheCruelz`).
 
 ---
 
@@ -484,14 +484,12 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **AI Output Summary:** Migration updating `complaints_status_check` to `('new', 'handled', 'released')`, adding nullable `order_id`, and adding `"staff reads own flagged complaints"` RLS policy; `ComplaintStatus.released` and `ComplaintStore.release()` replacing `remove()`; `onReleaseLogged` callback on `ComplaintBox`; `SupabaseComplaintStore.release()` calling `UPDATE` + `log_event` (`p_type: 'complaint_release'`); `ComplaintsPage` `Released` filter chip and badge (hides Release button when already released); updated unit tests.
 - **Human Refinement & Debugging:**
   - Verified `log_event` RPC parameter names (`p_type`, `p_summary`) against `logAiApproval()` in `lib/features/ai/data/ai_service.dart`.
-  - Kept the migration unpushed to live Supabase until after review.
-  - Open: `complaint_release` is not in the `activity_log` event type check, so the audit insert fails silently. Fix needed before merge.
-  - Open: staff have no UPDATE policy on `complaints`, so a staff release would not change the row. Release should be limited to Owner and Admin.
+  - Added `complaint_release` to `activity_log_event_type_check` and enforced `.select('id')` + non-swallowed `log_event` errors in `09ae25a` (release restricted to Owner/Admin).
 - **Verification & GitHub PR Link:**
   - `dart format`: clean (`4` files checked).
   - `flutter analyze --no-pub`: no issues found.
   - `flutter test --no-pub test/features/complaints/complaint_box_test.dart test/widget_test.dart test/features/accessibility_test.dart`: 21 passed, 1 skipped.
-  - Branch: `feature/FR-AI-02-srs-v02` (PR #77).
+  - Issue: #12. PR: https://github.com/ventora-team/tma3084-ventora/pull/77 (merged `b0b8993`; migration `20261223130000` applied live 23 Dec). Reviewer: Zulirfan (`TheCruelz`).
 
 
 ## AI-026
@@ -508,3 +506,26 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Not applied to live Supabase. Needs review and approval first.
 - **Verification & GitHub PR Link:**
   - Not yet run locally: `supabase db reset`, `dart format`, `flutter analyze`, `flutter test`.
+
+---
+
+## AI-027
+
+- **Date:** 26 Dec 2026
+- **Owner:** Nasriq (Backend and AI)
+- **Target Feature / Module:** Navigation parity, complaint release flow, communication history logging, WhatsApp handoff, review fixes, and 200%-scale fixes (`lib/app/router.dart`, `lib/main.dart`, `lib/features/admin/presentation/admin_page.dart`, `lib/features/ai/presentation/reply_page.dart`, `lib/features/enquiries/domain/enquiry.dart`, `lib/features/enquiries/domain/whatsapp_link.dart`, `lib/features/enquiries/presentation/enquiries_page.dart`, `lib/features/templates/presentation/reply_templates_page.dart`, `pubspec.yaml`, `android/app/src/main/AndroidManifest.xml`, `test/`, `docs/`)
+- **AI Tool & Model Used:** Antigravity (Gemini)
+- **Specification / Prompt Provided:** Check and close Nasriq's remaining gaps against SRS v1.0 / SDS v1.0 / User Manual: give Staff access to `Enquiries` (`UI-14`), let Owner/Admin open `Reply` (`UI-16`) and fix `Release to reply flow` (`FR-AI-02`), wire `communication_log` on AI/template/WhatsApp actions (`FR-17`), add `Open in WhatsApp` `wa.me` links (`FR-17`, `FR-20`), verify `200%` text scaling on `ReplyTemplatesPage` and `EnquiriesPage`, finish post-review fixes, and sync repo logs/docs.
+- **AI Output Summary:** Added `Open enquiries` (Reply screen, mobile app bar, and wide sidebar for Staff) and `Reply` in `AdminPage` for Owner/Admin; updated `_releaseToReply()` to call `complaints.release(c)` and open `Admin > Reply`; wired `ReplyPage` and `EnquiriesPage` to `addCommLog()` and `buildWhatsAppUri()` (`url_launcher`); converted `EnquiriesPage` to a single `ListView` with Refresh button/loading indicator and wrapped `ReplyTemplatesPage` card actions; added `EnquiryBox.clearLocal()` on sign-out, shared `_enquiries` in `HomePage`, empty-reply guard, AI-only `onApproved` call, and `_busy` button guards on `ReplyPage`; un-skipped and expanded widget/enquiry/accessibility tests (`9` enquiry tests); synced `LOGAI.md`, `LOGTEST.md`, `BACKEND_SUPABASE.md`, `USER_MANUAL.md`, and `README.md`.
+- **Human Refinement & Debugging:**
+  - The new `200%` scale test in `accessibility_test.dart` caught a `37 px` horizontal `RenderFlex` overflow in `ReplyTemplatesPage` (`Edit` + `Delete` `Row`); switched to `Wrap`.
+  - Replaced direct `Supabase.instance.client` access inside `AdminPage` with a safe fallback so widget tests without `Supabase.initialize` do not throw when opening Enquiries.
+  - Added `isExpanded: true` to all four dropdowns across `EnquiriesPage` and `ReplyTemplatesPage`.
+  - Restored `bool _released = false;` in `lib/app/router.dart` after the shared `_enquiries` edit accidentally replaced it, and formatted `test/features/enquiries/enquiry_test.dart`.
+- **Verification & GitHub PR Link:**
+  - `dart format --output=none --set-exit-if-changed .`: clean (`88` files, `0` changed).
+  - `flutter analyze --no-pub`: no issues found.
+  - `flutter test --no-pub --coverage`: `209` passed, `0` skipped, `61.05%` line coverage (`2814/4609`).
+  - `deno test --allow-env` (`ai-reply-draft`, `admin-create-staff`, `admin-set-active`, `admin-reset-password`): `32` passed.
+  - Live Android device test (base commit `bbe5a3a`, `10AFBH2K7M006Q4`, `vivo V2507A`, `demo` + `owner`): verified live `ai-reply-draft` reply, `Approve and copy` logging to `communication_log` (`AI`) + `activity_log` (`ai_approval`), Staff `Enquiries` + `History`, Owner `Reply Templates`, and Owner `Complaints` `Release to reply flow` opening `Admin > Reply` + logging `complaint_release`.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/92 (reviewer `TheCruelz`).

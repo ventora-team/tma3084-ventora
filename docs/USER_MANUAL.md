@@ -30,7 +30,7 @@ Use this tab to draft replies to customer WhatsApp or Instagram messages:
    - The app sends the question (with currency amounts, deposits, balances, Malaysian phone numbers, and self-introduced customer names removed) and current menu availability (no prices) to the server.
    - Sold-out items are marked unavailable so the AI does not offer them.
 4. Read and edit the text under **Draft: check and edit before sending**. Nothing is ever sent automatically.
-5. Tap **Approve and copy** to copy the reply to your clipboard and log the approval. Paste it into WhatsApp or Instagram.
+5. Tap **Approve and copy** to copy the reply to your clipboard, log the approval (`ai_approval`), and record the reply in **Enquiries > History** (`AI` or `Template`), or tap **Open in WhatsApp** to open `wa.me` with the reply prefilled and log a `WhatsApp` entry. Send the message in WhatsApp yourself.
 
 #### When the AI is Unavailable or Daily Cap is Reached
 - The shop shares **100 AI drafts per day** (resets at midnight Malaysia time).
@@ -41,6 +41,7 @@ Use this tab to draft replies to customer WhatsApp or Instagram messages:
 ### 2.4 Flagging Complaints (FR-AI-02)
 - Messages with complaint words (English or Malay, such as *spoiled*, *refund*, *late*, *rosak*, *basi*, *aduan*) are automatically sent to the owner's **Complaints** tab with **no AI reply**.
 - You can also tap **Mark as complaint** manually for any message.
+- Staff can read their own flagged complaints in Supabase; Owner and Admin review and handle all complaints.
 - If saving fails due to a poor connection, the message stays on screen with a **Retry** button so it is not lost or sent to the AI.
 
 ## 3. Owner and Admin Screens
@@ -48,16 +49,17 @@ Use this tab to draft replies to customer WhatsApp or Instagram messages:
 ### 3.1 Complaints Tab (FR-AI-02)
 - Only **Owner** and **Admin** accounts can view the **Complaints** tab (staff can only submit complaints).
 - A badge on the tab shows the count of **New** complaints.
-- Use the filter chips (**All**, **New**, **Handled**) and the **Refresh** button to review complaints. Each card shows:
-  - Status (`New` or `Handled`)
+- Use the filter chips (**All**, **New**, **Handled**, **Released**) and the **Refresh** button to review complaints. Each card shows:
+  - Status (`New`, `Handled`, or `Released`)
   - Who flagged it (`Flagged by AI` or `Flagged by <staff name>`) and timestamp
   - Original customer message
-- Tap **Mark handled** once resolved (records `Handled at` timestamp).
+- Tap **Mark handled** once resolved (records `Handled at` timestamp), or **Release to reply flow** (Owner/Admin) to keep the record as `Released`, log `complaint_release`, and open **Reply** with the message prefilled without re-flagging it.
 
-### 3.2 Admin Tab: Staff Accounts, Enquiries & Activity Log (FR-11, FR-12, FR-17)
+### 3.2 Admin Tab & Enquiries (FR-11, FR-12, FR-17, FR-AI-01)
 - Register new staff accounts (minimum 8-character password; duplicate usernames are blocked), change roles (`staff` / `admin`), activate or deactivate accounts (with owner confirmation), and reset staff passwords (owner only).
-- **Enquiries (`FR-17`):** Log customer enquiries (`ENQ-YYYY-MM-XXXX`, optional order link), mark open enquiries resolved, assign to staff (owner/admin), reopen resolved enquiries (owner/admin only), and review communication history filtered by channel (`AI`, `Template`, `WhatsApp`), date, and staff. Only the **Owner** can soft-delete history entries to the 30-day Trash or restore them.
-- *(Add Activity Log steps once `FR-12` UI is merged.)*
+- **Reply (`FR-AI-01`):** Owner and Admin also have **Reply** inside **Admin** (for drafting or handling released complaints).
+- **Enquiries (`FR-17`):** Staff open **Enquiries** from the top app bar, sidebar, or **Open enquiries** on the **Reply** screen; Owner and Admin open **Admin > Enquiries**. Log customer enquiries (`ENQ-YYYY-MM-XXXX`, optional order link), tap **Open in WhatsApp** to open a prefilled `wa.me` link, mark open enquiries resolved, assign to staff (owner/admin), reopen resolved enquiries (owner/admin only), and review communication history filtered by channel (`AI`, `Template`, `WhatsApp`), date, and staff. Only the **Owner** can soft-delete history entries to the 30-day Trash or restore them.
+- **Activity Log (`FR-12`, Owner only):** View recent account, payment, and complaint release actions (1-month retention).
 
 ## 4. Public QR Menu (Customer Browser View)
 - The public QR menu is a read-only, no-login page backed by the Supabase `public_menu` view (`GET https://<project>.supabase.co/rest/v1/public_menu?select=*`).

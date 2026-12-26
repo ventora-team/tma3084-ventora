@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../features/loyalty/loyalty_page.dart';
 import '../features/vouchers/voucher_page.dart';
@@ -7,6 +8,7 @@ import '../features/admin/presentation/admin_page.dart';
 import '../features/ai/data/ai_service.dart';
 import '../features/complaints/domain/complaint_box.dart';
 import '../features/enquiries/domain/enquiry.dart';
+import '../features/enquiries/presentation/enquiries_page.dart';
 import '../features/templates/domain/reply_template.dart';
 import 'session.dart';
 import '../features/menu/presentation/menu_screen.dart';
@@ -105,6 +107,8 @@ class _HomePageState extends State<HomePage> {
   /// Set when a message comes back from Complaints, so it is not flagged again.
   bool _released = false;
 
+  late final EnquiryBox _enquiries = widget.enquiries ?? EnquiryBox();
+
   @override
   void initState() {
     super.initState();
@@ -135,11 +139,51 @@ class _HomePageState extends State<HomePage> {
           _Section.inventory,
         ];
 
+  static String _safeCurrentUserId() {
+    try {
+      return Supabase.instance.client.auth.currentUser?.id ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  void _openEnquiries(BuildContext context) {
+    if (_ownerSide) {
+      final adminTab = _sections.indexOf(_Section.admin);
+      final enquiriesIdx = adminSections.indexWhere((s) => s.$1 == 'Enquiries');
+      if (adminTab >= 0 && enquiriesIdx >= 0) {
+        setState(() {
+          _tab = adminTab;
+          _adminSection = enquiriesIdx;
+        });
+        return;
+      }
+    }
+    final box = _enquiries;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Enquiries')),
+          body: EnquiriesPage(
+            enquiries: box,
+            isManager: _ownerSide,
+            isStrictOwner: currentRole.value == Role.owner,
+            currentUserId: _safeCurrentUserId(),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _releaseToReply(Complaint c) async {
-    final i = _sections.indexOf(_Section.reply);
-    if (i < 0) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Reply is a staff tab.')));
+    final replyTab = _sections.indexOf(_Section.reply);
+    final adminTab = _sections.indexOf(_Section.admin);
+    final adminReplyIdx = adminSections.indexWhere((s) => s.$1 == 'Reply');
+    final canOpenReply = replyTab >= 0 || (adminTab >= 0 && adminReplyIdx >= 0);
+    if (!canOpenReply) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Reply is not available.')));
       return;
     }
     try {
@@ -148,7 +192,12 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _message.text = text;
         _released = true;
-        _tab = i;
+        if (replyTab >= 0) {
+          _tab = replyTab;
+        } else {
+          _tab = adminTab;
+          _adminSection = adminReplyIdx;
+        }
       });
     } catch (_) {
       if (!mounted) return;
@@ -160,20 +209,24 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Widget _bodyFor(_Section s, bool wide) => switch (s) {
+  Widget _replyScreen(BuildContext context) => ReplyPage(
+    draft: widget.draft,
+    draftWithLanguage: widget.draftWithLanguage,
+    complaints: widget.complaints,
+    message: _message,
+    released: _released,
+    onChecked: () => _released = false,
+    onApproved: widget.onAiApproved,
+    templates: widget.templates,
+    enquiries: _enquiries,
+    onOpenEnquiries: () => _openEnquiries(context),
+  );
+
+  Widget _bodyFor(_Section s, bool wide, BuildContext context) => switch (s) {
     _Section.inventory => const InventoryPage(),
     _Section.order => const OrderListScreen(),
     _Section.menu => const MenuScreen(),
-    _Section.reply => ReplyPage(
-      draft: widget.draft,
-      draftWithLanguage: widget.draftWithLanguage,
-      complaints: widget.complaints,
-      message: _message,
-      released: _released,
-      onChecked: () => _released = false,
-      onApproved: widget.onAiApproved,
-      templates: widget.templates,
-    ),
+    _Section.reply => _replyScreen(context),
     _Section.complaints => ComplaintsPage(
       complaints: widget.complaints,
       onRelease: _releaseToReply,
@@ -184,7 +237,9 @@ class _HomePageState extends State<HomePage> {
       onSectionChanged: (i) => setState(() => _adminSection = i),
       showTabs: !wide,
       templates: widget.templates,
-      enquiries: widget.enquiries,
+      enquiries: _enquiries,
+      replyPage: _replyScreen(context),
+      currentUserId: _safeCurrentUserId(),
     ),
     _Section.voucher => const VoucherPage(isOwner: false),
     _Section.points => const LoyaltyPage(),
@@ -207,7 +262,7 @@ class _HomePageState extends State<HomePage> {
           builder: (context, _) {
             final body = IndexedStack(
               index: tab,
-              children: [for (final s in sections) _bodyFor(s, wide)],
+              children: [for (final s in sections) _bodyFor(s, wide, context)],
             );
 
             if (wide) {
@@ -221,6 +276,9 @@ class _HomePageState extends State<HomePage> {
                       newComplaints: widget.complaints.newCount,
                       onSelect: (i) => setState(() => _tab = i),
                       onSelectAdmin: (j) => setState(() => _adminSection = j),
+                      onOpenEnquiries: !_ownerSide
+                          ? () => _openEnquiries(context)
+                          : null,
                       onSignOut: widget.onSignOut,
                     ),
                     const VerticalDivider(width: 1),
@@ -237,6 +295,12 @@ class _HomePageState extends State<HomePage> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 actions: [
+                  if (!_ownerSide)
+                    IconButton(
+                      tooltip: 'Enquiries',
+                      icon: const Icon(Icons.question_answer_outlined),
+                      onPressed: () => _openEnquiries(context),
+                    ),
                   IconButton(
                     tooltip: 'Notifications',
                     icon: const Icon(Icons.notifications_outlined),
@@ -281,6 +345,7 @@ class _WideSidebar extends StatelessWidget {
     required this.newComplaints,
     required this.onSelect,
     required this.onSelectAdmin,
+    this.onOpenEnquiries,
     this.onSignOut,
   });
 
@@ -290,6 +355,7 @@ class _WideSidebar extends StatelessWidget {
   final int newComplaints;
   final ValueChanged<int> onSelect;
   final ValueChanged<int> onSelectAdmin;
+  final VoidCallback? onOpenEnquiries;
   final VoidCallback? onSignOut;
 
   @override
@@ -351,6 +417,12 @@ class _WideSidebar extends StatelessWidget {
               ],
             ),
           ),
+          if (onOpenEnquiries != null)
+            ListTile(
+              leading: const Icon(Icons.question_answer_outlined),
+              title: const Text('Enquiries'),
+              onTap: onOpenEnquiries,
+            ),
           ListTile(
             leading: const Icon(Icons.notifications_outlined),
             title: const Text('Notifications'),
