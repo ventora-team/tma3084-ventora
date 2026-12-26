@@ -37,7 +37,7 @@ extension on _Section {
     _Section.menu => 'Menu',
     _Section.reply => 'Reply',
     _Section.account => 'Account',
-    _Section.inventory => 'Inventory',
+    _Section.inventory => 'Stock',
     _Section.points => 'Points',
     _Section.complaints => 'Complaints',
     _Section.admin => 'Admin',

@@ -321,7 +321,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
           Text(o.customer, style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
-            '${o.channel} · ${o.size} · Pickup ${p.day}/${p.month}/${p.year}',
+            '${o.channel} · Pickup ${p.day}/${p.month}/${p.year}',
           ),
           const SizedBox(height: 16),
           Text('Items', style: theme.textTheme.titleSmall),

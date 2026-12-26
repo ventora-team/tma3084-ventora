@@ -449,6 +449,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+              isExpanded: true,
             initialValue: _channel,
             decoration: const InputDecoration(labelText: 'Channel'),
             items: [
@@ -558,6 +559,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           Text('Payment', style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
+              isExpanded: true,
             initialValue: mode,
             decoration: const InputDecoration(labelText: 'Payment now'),
             items: [
@@ -579,6 +581,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           if (mode != 'none') ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _payMethod,
               decoration: const InputDecoration(labelText: 'Method'),
               items: [
@@ -647,6 +650,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         children: [
           Expanded(
             child: DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: line.product.id,
               decoration: const InputDecoration(labelText: 'Product'),
               items: [
