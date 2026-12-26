@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mawar_cake_house/features/ai/data/ai_service.dart';
+import 'package:mawar_cake_house/features/ai/presentation/reply_page.dart';
 import 'package:mawar_cake_house/features/complaints/domain/complaint_box.dart';
+import 'package:mawar_cake_house/features/enquiries/domain/enquiry.dart';
 import 'package:mawar_cake_house/app/router.dart';
 import 'package:mawar_cake_house/app/session.dart';
 import 'package:mawar_cake_house/features/auth/presentation/login_screen.dart';
@@ -267,42 +269,37 @@ void main() {
     expect(find.text('No complaints.'), findsOneWidget);
   });
 
-  testWidgets(
-    'staff can flag by hand and release it back to reply',
-    (t) async {
-      var aiCalls = 0;
-      final box = ComplaintBox();
-      await start(
-        t,
-        app((q) {
-          aiCalls++;
-          return fakeAi(q);
-        }, box),
-      );
-      await paste(t, 'Is the cake late today? I ordered for 5pm');
-      await t.tap(find.text('Mark as complaint'));
-      await t.pumpAndSettle();
-      expect(box.items.single.byHand, isTrue);
+  testWidgets('staff can flag by hand and owner can release it back to reply', (
+    t,
+  ) async {
+    var aiCalls = 0;
+    final box = ComplaintBox();
+    await start(
+      t,
+      app((q) {
+        aiCalls++;
+        return fakeAi(q);
+      }, box),
+    );
+    await paste(t, 'Is the cake late today? I ordered for 5pm');
+    await t.tap(find.text('Mark as complaint'));
+    await t.pumpAndSettle();
+    expect(box.items.single.byHand, isTrue);
 
-      currentRole.value = Role.owner;
-      await t.pumpAndSettle();
-      await t.tap(find.text('Complaints').last);
-      await t.pumpAndSettle();
-      // Release needs the staff Reply tab, so switch back before releasing.
-      currentRole.value = Role.staff;
-      await t.pumpAndSettle();
-      await t.tap(find.text('Release to reply flow'));
-      await t.pumpAndSettle();
-      expect(box.items, isEmpty);
-      expect(find.text('Is the cake late today? I ordered for 5pm'), findsOne);
+    currentRole.value = Role.owner;
+    await t.pumpAndSettle();
+    await t.tap(find.text('Complaints').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Release to reply flow'));
+    await t.pumpAndSettle();
+    expect(box.items.single.status, ComplaintStatus.released);
+    expect(find.text('Is the cake late today? I ordered for 5pm'), findsOne);
 
-      // Released messages are not flagged again, even with "late" in them.
-      await t.tap(find.text('Draft reply'));
-      await t.pumpAndSettle();
-      expect(aiCalls, 1);
-    },
-    skip: true,
-  ); // testWidgets('staff can flag by hand and release it back to reply')
+    // Released messages are not flagged again, even with "late" in them.
+    await t.tap(find.text('Draft reply'));
+    await t.pumpAndSettle();
+    expect(aiCalls, 1);
+  });
   testWidgets('login checks for empty fields and shows sign-in errors', (
     t,
   ) async {
@@ -389,7 +386,7 @@ void main() {
   });
 
   testWidgets(
-    'owner release shows staff-tab message and sign out triggers callback',
+    'owner release opens Reply with released status and sign out triggers callback',
     (t) async {
       final store = MemoryComplaintStore();
       await store.add('Late pickup', byHand: false);
@@ -418,11 +415,77 @@ void main() {
 
       await t.tap(find.text('Release to reply flow'));
       await t.pumpAndSettle();
-      expect(find.text('Reply is a staff tab.'), findsOneWidget);
+      expect(box.items.single.status, ComplaintStatus.released);
+      expect(box.newCount, 0);
+      expect(find.text('Late pickup'), findsOneWidget);
+      expect(find.text('Draft reply'), findsOneWidget);
 
       await t.tap(find.byTooltip('Sign out'));
       await t.pumpAndSettle();
       expect(signedOut, 1);
     },
   );
+
+  testWidgets('staff can open enquiries from HomePage and log reply comms', (
+    t,
+  ) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => null,
+    );
+    final enquiries = EnquiryBox();
+    Uri? opened;
+
+    currentRole.value = Role.staff;
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    await t.pumpWidget(
+      MaterialApp(
+        home: HomePage(
+          draft: fakeAi,
+          complaints: ComplaintBox(),
+          enquiries: enquiries,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    await t.tap(find.byTooltip('Enquiries'));
+    await t.pumpAndSettle();
+    expect(find.text('New enquiry'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReplyPage(
+            draft: fakeAi,
+            complaints: ComplaintBox(),
+            message: TextEditingController(text: 'Got pandan cake?'),
+            released: false,
+            onChecked: () {},
+            enquiries: enquiries,
+            onOpenUrl: (uri) async {
+              opened = uri;
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Draft reply'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Approve and copy'));
+    await t.pumpAndSettle();
+    expect(enquiries.commLog.single.channel, CommChannel.ai);
+
+    await t.tap(find.text('Open in WhatsApp'));
+    await t.pumpAndSettle();
+    expect(opened?.host, 'wa.me');
+    expect(enquiries.commLog.first.channel, CommChannel.whatsapp);
+    expect(enquiries.commLog, hasLength(2));
+  });
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mawar_cake_house/features/enquiries/domain/enquiry.dart';
+import 'package:mawar_cake_house/features/enquiries/domain/whatsapp_link.dart';
 import 'package:mawar_cake_house/features/enquiries/presentation/enquiries_page.dart';
 
 void main() {
@@ -190,6 +191,57 @@ void main() {
       await tester.tap(find.byTooltip('Move to Trash'));
       await tester.pumpAndSettle();
       expect(box.commLog.single.isDeleted, isTrue);
+    });
+
+    test('whatsapp link formats Malaysian numbers cleanly', () {
+      expect(whatsappPhoneDigits('012-345 6789'), '60123456789');
+      expect(whatsappPhoneDigits('+60 11-2233 4455'), '601122334455');
+      expect(whatsappPhoneDigits(null), isNull);
+
+      final uri = buildWhatsAppUri(phone: '012-345 6789', text: 'Hi test');
+      expect(uri.toString(), 'https://wa.me/60123456789?text=Hi+test');
+    });
+
+    testWidgets('Open in WhatsApp launches wa.me and logs WhatsApp history', (
+      tester,
+    ) async {
+      final store = MemoryEnquiryStore(
+        currentUserId: 'staff-1',
+        now: () => fixedNow,
+      );
+      final box = EnquiryBox(store);
+      await box.createEnquiry(
+        message: 'Any pandan cake?',
+        customerName: 'Amina',
+        customerPhone: '012-3456789',
+      );
+      Uri? launched;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EnquiriesPage(
+              enquiries: box,
+              isManager: false,
+              isStrictOwner: false,
+              currentUserId: 'staff-1',
+              onOpenUrl: (uri) async {
+                launched = uri;
+                return true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open in WhatsApp'));
+      await tester.pumpAndSettle();
+
+      expect(launched?.host, 'wa.me');
+      expect(launched?.path, '/60123456789');
+      expect(box.commLog.single.channel, CommChannel.whatsapp);
+      expect(box.commLog.single.customerPhone, '012-3456789');
     });
   });
 }

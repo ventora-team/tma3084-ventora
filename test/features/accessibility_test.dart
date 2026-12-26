@@ -5,6 +5,10 @@ import 'package:mawar_cake_house/app/session.dart';
 import 'package:mawar_cake_house/core/theme/theme.dart';
 import 'package:mawar_cake_house/features/auth/presentation/login_screen.dart';
 import 'package:mawar_cake_house/features/complaints/domain/complaint_box.dart';
+import 'package:mawar_cake_house/features/enquiries/domain/enquiry.dart';
+import 'package:mawar_cake_house/features/enquiries/presentation/enquiries_page.dart';
+import 'package:mawar_cake_house/features/templates/domain/reply_template.dart';
+import 'package:mawar_cake_house/features/templates/presentation/reply_templates_page.dart';
 
 void main() {
   Future<void> pumpAt200Scale(WidgetTester t, Widget child) async {
@@ -65,6 +69,43 @@ void main() {
         HomePage(draft: (_) async => 'Draft', complaints: box),
       );
       await t.tap(find.byIcon(Icons.report_outlined));
+      await t.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'SUS-T01: ReplyTemplatesPage and EnquiriesPage render with zero overflow at 200% scale',
+    (t) async {
+      final templates = TemplateBox();
+      await templates.load();
+      await pumpAt200Scale(
+        t,
+        Scaffold(body: ReplyTemplatesPage(templates: templates, canEdit: true)),
+      );
+
+      final enquiries = EnquiryBox(
+        MemoryEnquiryStore(
+          currentUserId: 'staff-1',
+          staff: const [StaffAssignee(id: 'staff-1', name: 'Ali')],
+        ),
+      );
+      await enquiries.createEnquiry(message: 'Custom cake enquiry');
+      await enquiries.addCommLog(
+        channel: CommChannel.ai,
+        summary: 'Drafted reply',
+      );
+      await pumpAt200Scale(
+        t,
+        Scaffold(
+          body: EnquiriesPage(
+            enquiries: enquiries,
+            isManager: true,
+            isStrictOwner: true,
+            currentUserId: 'owner-1',
+          ),
+        ),
+      );
+      await t.tap(find.text('History'));
       await t.pumpAndSettle();
     },
   );

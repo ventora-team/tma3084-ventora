@@ -15,11 +15,13 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
 | TC-NAS-07 | FR-AI-01 | `ai-reply-draft` Edge Function (PR #66: redaction, `language`, `reason` codes) | Unit (Deno) | Nasriq | 2026-12-23 | Pass (16/16) |
 | TC-NAS-08 | FR-AI-01 | `ai_service_test.dart` (PR #66: PII redaction, error messages) | Unit (Flutter) | Nasriq | 2026-12-23 | Pass (10/10) |
 | TC-NAS-09 | FR-20 | `reply_templates_test.dart` (PR #70: categories, role UI, fallback) | Unit & Widget (Flutter) | Nasriq | 2026-12-23 | Pass (6/6) |
+| TC-NAS-10 | FR-17 | `enquiry_test.dart` & `fr17_rls_check.sql` (enquiries, reopen guard, Trash, WhatsApp link) | Unit, Widget & SQL | Nasriq | 2026-12-26 | Pass (7/7 Flutter; SQL verified) |
+| TC-NAS-11 | FR-17, FR-20, FR-AI-01, FR-AI-02 | Post-fix full suite: release flow, comm log, 200% scale (`accessibility_test`), Deno | Unit, Widget & Deno | Nasriq | 2026-12-26 | Pass (208/208 Flutter, 60.92% cov; 28/28 Deno) |
 | SUS-T01 | NFR-SUS-01 | Accessibility: contrast (`>= 4.5:1`), labels, `200%` text scale | Widget & Audit (Flutter) | Nasriq | 2026-12-09 | Pass (`0/0/0`) |
-| SUS-T02 | NFR-SUS-02 | Cold start-up time on Android (`vivo V2507A`, Android 16) | Device (ADB) | Nasriq | 2026-12-08 | Pass (`251 ms` avg) |
+| SUS-T02 | NFR-SUS-02 | Cold start-up time on Android (`vivo V2507A`, Android 16) *(STD Table 11: SUS-T05)* | Device (ADB) | Nasriq | 2026-12-08 | Pass (`251 ms` avg) |
 | SUS-T03 | FR-SUS-01 | Offline AI template fallback & complaint `Retry` | Device (Airplane mode) | Nasriq | 2026-12-08 | Pass (`0` lost) |
 | SUS-T04 | NFR-SUS-03 | 10-minute normal session data usage (`uid=10357`) | Device (`netstats`) | Nasriq | 2026-12-08 | Pass (`39.25 KB`) |
-| SUS-T05 | NFR-SUS-02 | Release APK size (`--split-per-abi` `arm64-v8a`) | Build (Android) | Nasriq | 2026-12-08 | Pass (`18.03 MB`) |
+| SUS-T05 | NFR-SUS-02 | Release APK size (`--split-per-abi` `arm64-v8a`) *(STD Table 11: SUS-T02)* | Build (Android) | Nasriq | 2026-12-08 | Pass (`18.03 MB`) |
 
 ---
 
@@ -190,6 +192,44 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
 - **Actual Result:** 6 passed, 0 failed.
 - **Status:** Pass
 
+## TC-NAS-10
+- **Related FR-ID:** FR-17
+- **Feature / Module:** Enquiries, communication log, and WhatsApp handoff (`EnquiryBox`, `EnquiriesPage`, `20261223120000_enquiries_fr17.sql`)
+- **Test Type:** Unit, Widget & SQL
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 26 Dec 2026
+- **Build / Version:** `fix/nasriq-fr17-ai-sync` (from `develop` `4019f0a`, PR #73 base)
+- **Device / Android Version:** Windows 11 (`flutter test`) + local SQL RLS script
+- **Test File / Function:** `test/features/enquiries/enquiry_test.dart`, `supabase/tests/fr17_rls_check.sql`
+- **LOGAI Entry No.:** AI-022, AI-027
+- **Test Objective:** Verify `ENQ-YYYY-MM-XXXX` format, staff reopen refusal, deactivation unassign rule, owner-only 30-day Trash soft-delete/restore, and `Open in WhatsApp` `wa.me` launch + log entry.
+- **Preconditions:** Dependencies fetched.
+- **Test Steps:**
+  1. Run `flutter test --no-pub test/features/enquiries/enquiry_test.dart`.
+- **Expected Result:** All 7 tests pass (`ENQ` reference, rules, staff/owner widgets, WhatsApp handoff).
+- **Actual Result:** 7 passed, 0 failed.
+- **Status:** Pass
+
+## TC-NAS-11
+- **Related FR-ID:** FR-17, FR-20, FR-AI-01, FR-AI-02, NFR-SUS-01
+- **Feature / Module:** Full Flutter & Deno regression after navigation, release, comm-log, and 200%-scale fixes
+- **Test Type:** Unit, Widget & Deno
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 26 Dec 2026
+- **Build / Version:** `fix/nasriq-fr17-ai-sync`
+- **Device / Android Version:** Windows 11 (`flutter test --coverage`, `deno test`)
+- **Test File / Function:** `test/` (full suite), `test/features/accessibility_test.dart`, `supabase/functions/`
+- **LOGAI Entry No.:** AI-027
+- **Test Objective:** Confirm zero analyzer/format issues, un-skipped complaint release flow, `Enquiries` staff navigation, `ReplyPage` comm logging, zero overflow on `ReplyTemplatesPage` and `EnquiriesPage` at 200% scale, and >= 60% coverage.
+- **Preconditions:** Dependencies fetched.
+- **Test Steps:**
+  1. Run `dart format --output=none --set-exit-if-changed lib test` and `flutter analyze --no-pub`.
+  2. Run `flutter test --no-pub --coverage`.
+  3. Run `deno test --allow-env supabase/functions/ai-reply-draft supabase/functions/admin-create-staff supabase/functions/admin-set-active`.
+- **Expected Result:** Clean analyze/format, all Flutter tests pass with 0 skipped and >= 60% line coverage, all 28 Deno tests pass.
+- **Actual Result:** Format 0 changed, analyze 0 issues, 208 passed / 0 skipped, 60.92% line coverage (`2797/4591`), 28/28 Deno tests passed. Live verified on `vivo V2507A` (`10AFBH2K7M006Q4`) with `demo` and `owner` accounts (AI draft, comm log, Staff Enquiries, Owner `Release to reply flow` + `Released` status + `activity_log`).
+- **Status:** Pass
+
 ## SUS-T01
 - **Related FR-ID:** NFR-SUS-01
 - **Feature / Module:** Accessibility (`LoginScreen`, `OrderListScreen`, `MenuScreen`, `ReplyPage`, `ComplaintsPage`)
@@ -279,5 +319,5 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
   1. Build universal release APK (`51.63 MB` baseline).
   2. Build with `flutter build apk --release --split-per-abi`.
 - **Expected Result:** Per-ABI release APK `<= 30 MB`.
-- **Actual Result:** `arm64-v8a` `18.03 MB` (`18,909,180 B`), `armeabi-v7a` `15.89 MB` (down from `51.63 MB` universal).
+- **Actual Result:** `arm64-v8a` `18.03 MB` (`18,909,180 B`), `armeabi-v7a` `15.89 MB` (down from `51.63 MB` universal). *(Note: STD Table 11 numbers APK size as `SUS-T02` and cold start as `SUS-T05`; keep cross-referenced until final STD sync.)*
 - **Status:** Pass

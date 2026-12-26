@@ -14,12 +14,12 @@ An app for Mawar Cake House staff and owner (Android and web). It records cake o
 | Mohammad Faqrullah bin Rabaee | Planning Manager and Client Liaison | FR-01, FR-03, FR-04, FR-07 | [@mohammadfaqrullah](https://github.com/mohammadfaqrullah) |
 | Md Habibullah Habib | Development Manager | FR-02, FR-06, FR-08 | [@hu2602277-code](https://github.com/hu2602277-code) |
 | Mohammad Zulirfan Bin Norul | Quality/Process Manager | FR-05, FR-09, FR-10 | [@TheCruelz](https://github.com/TheCruelz) |
-| Muhammad Nasriq Bin Man | Support Manager (backend and AI) | FR-AI-01, FR-AI-02 | [@Boci0](https://github.com/Boci0) |
+| Muhammad Nasriq Bin Man | Support Manager (backend and AI) | FR-17, FR-20, FR-AI-01, FR-AI-02 | [@Boci0](https://github.com/Boci0) |
 
 ## Tech
 
-- Flutter (Android and web)
-- Supabase: Postgres database, Auth for owner/admin/staff username login, and Edge Functions (`ai-reply-draft`, `admin-create-staff`, `admin-set-active`)
+- Flutter (Android and Windows)
+- Supabase: Postgres database, Auth for owner/admin/staff username login, and Edge Functions (`ai-reply-draft`, `admin-create-staff`, `admin-set-active`, `admin-delete-staff`, `admin-set-role`, `admin-reset-password`)
 - Google Gemini API (`gemini-3.5-flash-lite`), called only from the Supabase Edge Function, never from the app
 
 ## Run it
@@ -30,7 +30,7 @@ flutter run            # Android phone or emulator
 flutter run -d chrome  # quick check in Chrome on a laptop
 ```
 
-Sign in with a staff, admin, or owner username from Supabase (see [Backend: Supabase](docs/BACKEND_SUPABASE.md)). Current screens cover role-based sign-in (FR-11), Orders, Menu, Reply and Complaints (FR-AI-01, FR-AI-02), and Admin placeholders (FR-11, FR-12).
+Sign in with a staff, admin, or owner username from Supabase (see [Backend: Supabase](docs/BACKEND_SUPABASE.md)). Current screens cover role-based sign-in (FR-11), Orders, Payments, Menu, Stock, Points, Vouchers, Reply & Templates (FR-AI-01, FR-20), Enquiries (FR-17), Complaints (FR-AI-02), Notifications (FR-21), and Admin (FR-11, FR-12).
 
 ## Test it
 

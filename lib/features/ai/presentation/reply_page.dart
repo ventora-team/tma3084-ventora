@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../complaints/domain/complaint_box.dart';
+import '../../enquiries/domain/enquiry.dart';
+import '../../enquiries/domain/whatsapp_link.dart';
 import '../../templates/domain/reply_template.dart';
 import '../../templates/presentation/reply_templates_page.dart';
 import '../data/ai_service.dart';
@@ -17,6 +19,9 @@ class ReplyPage extends StatefulWidget {
     this.onApproved,
     this.draftWithLanguage,
     this.templates,
+    this.enquiries,
+    this.onOpenEnquiries,
+    this.onOpenUrl,
   });
 
   final DraftReply draft;
@@ -27,6 +32,9 @@ class ReplyPage extends StatefulWidget {
   final VoidCallback onChecked;
   final Future<void> Function()? onApproved;
   final TemplateBox? templates;
+  final EnquiryBox? enquiries;
+  final VoidCallback? onOpenEnquiries;
+  final Future<bool> Function(Uri uri)? onOpenUrl;
 
   @override
   State<ReplyPage> createState() => _ReplyPageState();
@@ -35,6 +43,7 @@ class ReplyPage extends StatefulWidget {
 class _ReplyPageState extends State<ReplyPage> {
   final _reply = TextEditingController();
   ReplyLanguage _language = ReplyLanguage.english;
+  CommChannel _replyChannel = CommChannel.ai;
   bool _busy = false;
   bool _hasDraft = false;
   String? _aiError;
@@ -108,6 +117,7 @@ class _ReplyPageState extends State<ReplyPage> {
       _reply.text = widget.draftWithLanguage != null
           ? await widget.draftWithLanguage!(redacted, language: _language)
           : await widget.draft(redacted);
+      _replyChannel = CommChannel.ai;
       _hasDraft = true;
     } on AiUnavailable catch (e) {
       _aiError = e.message;
@@ -119,6 +129,7 @@ class _ReplyPageState extends State<ReplyPage> {
 
   void _useTemplate(String text) => setState(() {
     _reply.text = text;
+    _replyChannel = CommChannel.template;
     _hasDraft = true;
   });
 
@@ -141,11 +152,41 @@ class _ReplyPageState extends State<ReplyPage> {
     );
   }
 
+  Future<void> _recordCommLog(CommChannel channel, String text) async {
+    final box = widget.enquiries;
+    final trimmed = text.trim();
+    if (box == null || trimmed.isEmpty) return;
+    final summary = trimmed.length > 1000
+        ? trimmed.substring(0, 1000)
+        : trimmed;
+    try {
+      await box.addCommLog(channel: channel, summary: summary);
+    } catch (_) {}
+  }
+
   Future<void> _approve() async {
     await Clipboard.setData(ClipboardData(text: _reply.text));
     await widget.onApproved?.call();
+    await _recordCommLog(_replyChannel, _reply.text);
     if (!mounted) return;
     _say('Copied. Paste it to the customer.');
+  }
+
+  Future<void> _openInWhatsApp() async {
+    final text = _reply.text.trim();
+    if (text.isEmpty) {
+      _say('Enter a reply first.');
+      return;
+    }
+    final uri = buildWhatsAppUri(text: text);
+    final launched = await (widget.onOpenUrl ?? openExternalUri)(uri);
+    if (!launched) {
+      if (mounted) {
+        _say('Could not open WhatsApp. Use Approve and copy instead.');
+      }
+      return;
+    }
+    await _recordCommLog(CommChannel.whatsapp, text);
   }
 
   @override
@@ -251,13 +292,22 @@ class _ReplyPageState extends State<ReplyPage> {
               ),
             ),
         ],
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: _openTemplates,
-            icon: const Icon(Icons.quickreply_outlined),
-            label: const Text('Browse reply templates'),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            TextButton.icon(
+              onPressed: _openTemplates,
+              icon: const Icon(Icons.quickreply_outlined),
+              label: const Text('Browse reply templates'),
+            ),
+            if (widget.onOpenEnquiries != null)
+              TextButton.icon(
+                onPressed: widget.onOpenEnquiries,
+                icon: const Icon(Icons.question_answer_outlined),
+                label: const Text('Open enquiries'),
+              ),
+          ],
         ),
         if (_hasDraft) ...[
           const SizedBox(height: 16),
@@ -273,10 +323,21 @@ class _ReplyPageState extends State<ReplyPage> {
             decoration: const InputDecoration(border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _approve,
-            icon: const Icon(Icons.check),
-            label: const Text('Approve and copy'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: _approve,
+                icon: const Icon(Icons.check),
+                label: const Text('Approve and copy'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _openInWhatsApp,
+                icon: const Icon(Icons.open_in_new),
+                label: const Text('Open in WhatsApp'),
+              ),
+            ],
           ),
         ],
       ],
