@@ -48,6 +48,14 @@ export function stripNames(text: string): string {
   );
 }
 
+// Complaint keywords (EN/BM). Complaints never go to Gemini unless explicitly released (FR-AI-02).
+const COMPLAINT_WORDS =
+  /\b(complain\w*|refund|wrong|late|rude|disappointed|terrible|spoil\w*|aduan|rosak|salah|lambat|kecewa|teruk|basi)\b/i;
+
+export function looksLikeComplaint(text: string): boolean {
+  return COMPLAINT_WORDS.test(text);
+}
+
 export function stripSensitiveData(text: string): string {
   return stripFinancialNumbers(stripPhoneNumbers(stripNames(text)));
 }
@@ -161,6 +169,18 @@ export async function handler(req: Request): Promise<Response> {
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return json({ error: "GEMINI_API_KEY is not set" }, 500);
 
+  const body = await req.json().catch(() => ({}));
+  const rawQuestion = typeof body.question === "string" && body.question.trim()
+    ? body.question.slice(0, 1000)
+    : "Hi, do you have chocolate cake today?";
+  const released = body.released === true;
+  if (!released && looksLikeComplaint(rawQuestion)) {
+    return json(
+      { error: "Complaints are handled by the owner, not the AI.", reason: "complaint" },
+      422,
+    );
+  }
+
   // If the count cannot be checked, play safe and send staff to the templates.
   const underCap = await useAiQuota(req).catch((e) => {
     console.error("quota check failed", e);
@@ -168,13 +188,8 @@ export async function handler(req: Request): Promise<Response> {
   });
   if (!underCap) return json({ error: "AI is unavailable, use a template reply", reason: "daily_limit" }, 502);
 
-  let question = "Hi, do you have chocolate cake today?";
-  let language: "en" | "ms" = "en";
-  const body = await req.json().catch(() => ({}));
-  if (typeof body.question === "string" && body.question.trim()) {
-    question = stripSensitiveData(body.question.slice(0, 1000));
-  }
-  if (body.language === "ms") language = "ms";
+  const question = stripSensitiveData(rawQuestion);
+  const language: "en" | "ms" = body.language === "ms" ? "ms" : "en";
 
   const dbMenu = await fetchMenuFromDb(req);
   const menu = dbMenu.length > 0 ? dbMenu : parseFallbackMenu(body.menu);

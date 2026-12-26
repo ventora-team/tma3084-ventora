@@ -82,6 +82,7 @@ void main() {
       const limit = AiUnavailable('daily_limit');
       const timeout = AiUnavailable('timeout');
       const unauth = AiUnavailable('unauthorized');
+      const complaint = AiUnavailable('complaint');
       const net = AiUnavailable('network');
       const status = AiUnavailable('status 502');
 
@@ -97,6 +98,10 @@ void main() {
       expect(
         unauth.message,
         'Staff login required to use AI. Sign in again or use a template reply.',
+      );
+      expect(
+        complaint.message,
+        'Complaint messages go to the owner, not the AI. Use a template reply if needed.',
       );
       expect(net.message, 'AI is unavailable. Use a template reply.');
       expect(status.message, 'AI is unavailable. Use a template reply.');

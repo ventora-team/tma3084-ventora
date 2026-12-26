@@ -17,6 +17,7 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
 | TC-NAS-09 | FR-20 | `reply_templates_test.dart` (PR #70: categories, role UI, fallback) | Unit & Widget (Flutter) | Nasriq | 2026-12-23 | Pass (6/6) |
 | TC-NAS-10 | FR-17 | `enquiry_test.dart` (enquiries, reopen guard, Trash, WhatsApp link, `clearLocal`) | Unit & Widget (Flutter) | Nasriq | 2026-12-26 | Pass (9/9 Flutter) |
 | TC-NAS-11 | FR-17, FR-20, FR-AI-01, FR-AI-02 | Post-fix full suite: release flow, comm log, AI-only approval, 200% scale, Deno | Unit, Widget & Deno | Nasriq | 2026-12-26 | Pass (209/209 Flutter, 61.05% cov; 32/32 Deno) |
+| TC-NAS-12 | FR-17, FR-AI-01, FR-AI-02 | v1.1 sync: `UI-14` -> `UI-16` nav, server complaint guard, landline redaction, full suite | Unit, Widget & Deno | Nasriq | 2026-12-26 | Pass (219/219 Flutter, 60.87% cov; 33/33 Deno) |
 | SUS-T01 | NFR-SUS-01 | Accessibility: contrast (`>= 4.5:1`), labels, `200%` text scale | Widget & Audit (Flutter) | Nasriq | 2026-12-09 | Pass (`0/0/0`) |
 | SUS-T02 | NFR-SUS-02 | Cold start-up time on Android (`vivo V2507A`, Android 16) *(STD Table 11: SUS-T05)* | Device (ADB) | Nasriq | 2026-12-08 | Pass (`251 ms` avg) |
 | SUS-T03 | FR-SUS-01 | Offline AI template fallback & complaint `Retry` | Device (Airplane mode) | Nasriq | 2026-12-08 | Pass (`0` lost) |
@@ -320,4 +321,25 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
   2. Build with `flutter build apk --release --split-per-abi`.
 - **Expected Result:** Per-ABI release APK `<= 30 MB`.
 - **Actual Result:** `arm64-v8a` `18.03 MB` (`18,909,180 B`), `armeabi-v7a` `15.89 MB` (down from `51.63 MB` universal). *(Note: STD Table 11 numbers APK size as `SUS-T02` and cold start as `SUS-T05`; keep cross-referenced until final STD sync.)*
+- **Status:** Pass
+
+## TC-NAS-12
+- **Related FR-ID:** FR-17, FR-AI-01, FR-AI-02
+- **Feature / Module:** SRS/SDS v1.1 sync (`UI-14` merged into `UI-16`, server complaint guard, landline/`+60` redaction, Trash purge cron)
+- **Test Type:** Unit, Widget & Deno
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 26 Dec 2026
+- **Build / Version:** `fix/nasriq-v11-sync` (base `develop` `8d7dc8b`, PR #92)
+- **Device / Android Version:** Windows 11 (Flutter & Deno local test runners)
+- **Test File / Function:** `supabase/functions/ai-reply-draft/index_test.ts`, `test/features/ai/ai_service_test.dart`, `test/widget_test.dart`
+- **LOGAI Entry No.:** AI-028
+- **Test Objective:** Verify Staff access Enquiries from `Reply` (`UI-16`) without separate top-bar/sidebar entries, `ai-reply-draft` rejects complaints (`422`) before quota/Gemini unless `released: true`, landline (`082-123456`) and compact `+60123456789` redact cleanly, and full suite stays clean above 60% coverage.
+- **Preconditions:** Clean branch `fix/nasriq-v11-sync` off `develop` (`8d7dc8b`).
+- **Test Steps:**
+  1. Run `dart format --output=none --set-exit-if-changed .`.
+  2. Run `flutter analyze --no-pub`.
+  3. Run `flutter test --no-pub --coverage`.
+  4. Run `deno test --allow-env` across `ai-reply-draft`, `admin-create-staff`, `admin-set-active`, and `admin-reset-password`.
+- **Expected Result:** Formatting clean, zero analyzer issues, all Flutter and Deno tests pass, line coverage `>= 60%`.
+- **Actual Result:** Format clean (`93` files, `0` changed); `flutter analyze` `0` issues; Flutter `219/219` passed (`0` skipped), `60.87%` line coverage (`2897/4759`); Deno `33/33` passed (`17` `ai-reply-draft` + `6` `admin-create-staff` + `6` `admin-set-active` + `4` `admin-reset-password`).
 - **Status:** Pass

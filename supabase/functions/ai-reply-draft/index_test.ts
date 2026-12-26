@@ -3,6 +3,7 @@ import {
   extractText,
   formatMenuContext,
   handler,
+  looksLikeComplaint,
   stripFinancialNumbers,
   stripNames,
   stripPhoneNumbers,
@@ -59,8 +60,8 @@ Deno.test("stripFinancialNumbers redacts amounts and keeps cake details", () => 
 
 Deno.test("stripPhoneNumbers, stripNames, and stripSensitiveData redact PII", () => {
   assertEquals(
-    stripPhoneNumbers("Call +60 12-345 6789 or 011-2233 4455"),
-    "Call [phone] or [phone]",
+    stripPhoneNumbers("Call +60 12-345 6789, +60123456789, 011-2233 4455, or 082-123456"),
+    "Call [phone], [phone], [phone], or [phone]",
   );
   assertEquals(
     stripNames("My name is Siti Aisyah. Nama saya Ahmad."),
@@ -74,6 +75,32 @@ Deno.test("stripPhoneNumbers, stripNames, and stripSensitiveData redact PII", ()
     stripSensitiveData("My name is Ali, phone 012-3456789, paid RM 50."),
     "My name is [name], phone [phone], paid [amount].",
   );
+});
+
+Deno.test("complaint messages are rejected before quota or Gemini calls unless released", async () => {
+  Deno.env.set("GEMINI_API_KEY", "test");
+  assertEquals(looksLikeComplaint("The cake was spoiled and I want a refund"), true);
+  assertEquals(looksLikeComplaint("Kek basi, sangat kecewa"), true);
+  assertEquals(looksLikeComplaint("Got chocolate cake today?"), false);
+
+  const restore = fakeFetch(new Response("true"), new Response("must not be called"));
+  try {
+    const res = await handler(staffReq('{"question":"The cake arrived spoiled"}'));
+    assertEquals(res.status, 422);
+    assertEquals((await res.json()).reason, "complaint");
+    assertEquals(calls.some((u) => u.includes("use_ai_quota")), false);
+    assertEquals(calls.some((u) => u.includes("generativelanguage")), false);
+  } finally { restore(); }
+
+  const restore2 = fakeFetch(
+    new Response("true"),
+    new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Happy to help!" }] } }] })),
+  );
+  try {
+    const res = await handler(staffReq('{"question":"My pickup was late, can I collect at 5pm?","released":true}'));
+    assertEquals(res.status, 200);
+    assertEquals((await res.json()).draft, "Happy to help!");
+  } finally { restore2(); }
 });
 
 Deno.test("formatMenuContext separates available and sold-out items", () => {

@@ -101,7 +101,8 @@ class _ReplyPageState extends State<ReplyPage> {
       _say("Paste the customer's message first.");
       return;
     }
-    if (!widget.released && looksLikeComplaint(question)) {
+    final wasReleased = widget.released;
+    if (!wasReleased && looksLikeComplaint(question)) {
       await _handOver(byHand: false);
       return;
     }
@@ -115,7 +116,11 @@ class _ReplyPageState extends State<ReplyPage> {
     try {
       final redacted = stripSensitiveData(question);
       _reply.text = widget.draftWithLanguage != null
-          ? await widget.draftWithLanguage!(redacted, language: _language)
+          ? await widget.draftWithLanguage!(
+              redacted,
+              language: _language,
+              released: wasReleased,
+            )
           : await widget.draft(redacted);
       _replyChannel = CommChannel.ai;
       _hasDraft = true;

@@ -8,7 +8,7 @@ import '../../menu/data/menu_repository.dart';
 class AiUnavailable implements Exception {
   const AiUnavailable(this.reason);
 
-  /// `daily_limit`, `timeout`, `unauthorized`, or a short cause.
+  /// `daily_limit`, `timeout`, `unauthorized`, `complaint`, or a short cause.
   final String reason;
 
   String get message => switch (reason) {
@@ -16,6 +16,7 @@ class AiUnavailable implements Exception {
     'timeout' => 'AI took too long to reply. Use a template reply.',
     'unauthorized' =>
       'Staff login required to use AI. Sign in again or use a template reply.',
+    'complaint' => 'Complaint messages go to the owner, not the AI. Use a template reply if needed.',
     _ => 'AI is unavailable. Use a template reply.',
   };
 }
@@ -34,6 +35,7 @@ typedef DraftReply = Future<String> Function(String question);
 typedef DraftReplyWithLanguage = Future<String> Function(
   String question, {
   required ReplyLanguage language,
+  bool released,
 });
 
 final _currencyPattern = RegExp(
@@ -90,6 +92,7 @@ Future<List<Map<String, Object>>> _menuForDraft() async {
 Future<String> draftWithSupabase(
   String question, {
   ReplyLanguage language = ReplyLanguage.english,
+  bool released = false,
 }) async {
   try {
     final menu = await _menuForDraft();
@@ -100,6 +103,7 @@ Future<String> draftWithSupabase(
             'question': stripSensitiveData(question),
             'language': language.code,
             'menu': menu,
+            if (released) 'released': true,
           },
         )
         .timeout(const Duration(seconds: 10));
@@ -116,6 +120,7 @@ Future<String> draftWithSupabase(
     final reason = details is Map ? details['reason'] : null;
     if (reason == 'daily_limit') throw const AiUnavailable('daily_limit');
     if (reason == 'timeout') throw const AiUnavailable('timeout');
+    if (reason == 'complaint') throw const AiUnavailable('complaint');
     if (reason == 'unauthorized' || e.status == 401) {
       throw const AiUnavailable('unauthorized');
     }
