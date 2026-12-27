@@ -49,3 +49,9 @@ Verify TC-38 on a phone, the actual sold-out change within 60 seconds,
 one-size and multi-size products, count and 300 g weight packs, 200% text,
 48 px controls, and offline handling before release. Do not mark live
 acceptance tests passed until the team has supplied the required data.
+
+## Review follow-up
+
+The poster preview is intentionally disabled; `menu-data.js` is no longer loaded. Failed requests retain the last successful public menu, or show an unavailable message if no data has loaded.
+
+Anonymous GET for `halal_logo_path` returned HTTP 200 with zero rows on 27 December 2026. The approved logo and its anonymous visibility still need to be confirmed with the team.
