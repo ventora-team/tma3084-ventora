@@ -415,7 +415,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
           const SizedBox(height: 20),
           FilledButton(
             onPressed: (next == null || _busy) ? null : () => _move(next),
-            child: Text(next == null ? 'Collected' : 'Move to: ${next.label}'),
+            child: Text(next == null ? 'Completed' : 'Move to: ${next.label}'),
           ),
           if (o.status == OrderStatus.ready) ...[
             const SizedBox(height: 12),
