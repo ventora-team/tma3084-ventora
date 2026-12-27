@@ -101,15 +101,15 @@ class SupabaseMenuStore implements MenuStore {
       };
 
   static ProductSize _sizeFromRow(Map<String, dynamic> s) => ProductSize(
-        id: (s['id'] as num?)?.toInt(),
-        label: s['label'] as String? ?? '',
-        priceSen: (s['price_sen'] as num?)?.toInt() ?? 0,
-        pricingBasis: s['pricing_basis'] as String? ?? kPricingCount,
-        packWeightG: (s['pack_weight_g'] as num?)?.toInt(),
-        pointsPerPack: (s['points_per_pack'] as num?)?.toInt() ?? 0,
-        active: s['active'] as bool? ?? true,
-        sortOrder: (s['sort_order'] as num?)?.toInt() ?? 0,
-      );
+    id: (s['id'] as num?)?.toInt(),
+    label: s['label'] as String? ?? '',
+    priceSen: (s['price_sen'] as num?)?.toInt() ?? 0,
+    pricingBasis: s['pricing_basis'] as String? ?? kPricingCount,
+    packWeightG: (s['pack_weight_g'] as num?)?.toInt(),
+    pointsPerPack: (s['points_per_pack'] as num?)?.toInt() ?? 0,
+    active: s['active'] as bool? ?? true,
+    sortOrder: (s['sort_order'] as num?)?.toInt() ?? 0,
+  );
 
   static MenuItem _fromRow(Map<String, dynamic> row) {
     final rawSizes = (row['product_sizes'] as List?) ?? const [];

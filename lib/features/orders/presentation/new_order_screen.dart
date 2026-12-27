@@ -41,8 +41,10 @@ class _OrderLine {
 }
 
 /// Sizes a customer can order: active and saved in the database.
-List<ProductSize> _orderableSizes(MenuItem p) =>
-    [for (final s in p.sizes) if (s.active && s.id != null) s];
+List<ProductSize> _orderableSizes(MenuItem p) => [
+  for (final s in p.sizes)
+    if (s.active && s.id != null) s,
+];
 
 class NewOrderScreen extends StatefulWidget {
   const NewOrderScreen({super.key});
@@ -697,9 +699,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   onChanged: (v) {
                     if (v == null) return;
                     setState(() {
-                      line.size = _orderableSizes(
-                        line.product,
-                      ).firstWhere((s) => s.id == v);
+                      line.size = _orderableSizes(line.product)
+                          .firstWhere((s) => s.id == v);
                     });
                   },
                 ),

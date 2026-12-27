@@ -64,15 +64,16 @@ class MenuItem {
     this.displayUnit = 'g',
     this.available = true,
     this.pointsValue = 0,
-  }) : sizes = sizes ??
-            [
-              if (priceSen != null)
-                ProductSize(
-                  id: sizeId,
-                  label: kStandardSizeLabel,
-                  priceSen: priceSen,
-                ),
-            ];
+  }) : sizes =
+           sizes ??
+           [
+             if (priceSen != null)
+               ProductSize(
+                 id: sizeId,
+                 label: kStandardSizeLabel,
+                 priceSen: priceSen,
+               ),
+           ];
 
   /// products.id as text. Empty for an item not yet saved.
   final String id;

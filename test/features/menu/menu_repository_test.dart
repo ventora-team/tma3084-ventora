@@ -138,7 +138,13 @@ void main() {
 
     test('clearing the price deletes the Standard size', () async {
       final store = FakeMenuStore([
-        MenuItem(id: '5', name: 'Cake', category: 'Cake', priceSen: 1000, sizeId: 9),
+        MenuItem(
+          id: '5',
+          name: 'Cake',
+          category: 'Cake',
+          priceSen: 1000,
+          sizeId: 9,
+        ),
       ]);
       final repo = MenuRepository(store);
       await repo.fetchItems();
@@ -168,28 +174,41 @@ void main() {
       cached.sizes.removeLast();
       await repo.save(cached);
 
-      expect(store.calls, ['updateProduct:5', 'updateSize:9:600', 'deleteSize:10']);
-    });
-
-    test('a new size on an existing item is inserted with its points', () async {
-      final store = FakeMenuStore([
-        MenuItem(
-          id: '5',
-          name: 'Cake',
-          category: 'Cake',
-          sizes: [ProductSize(id: 9, label: 'Small', priceSen: 600)],
-        ),
+      expect(store.calls, [
+        'updateProduct:5',
+        'updateSize:9:600',
+        'deleteSize:10',
       ]);
-      final repo = MenuRepository(store);
-      final cached = (await repo.fetchItems()).first;
-      store.calls.clear();
-
-      cached.sizes.add(ProductSize(label: 'Large', priceSen: 1000, pointsPerPack: 2));
-      await repo.save(cached);
-
-      expect(store.calls, ['updateProduct:5', 'updateSize:9:600', 'insertSize:5:1000']);
-      expect(cached.sizes.last.id, 100);
     });
+
+    test(
+      'a new size on an existing item is inserted with its points',
+      () async {
+        final store = FakeMenuStore([
+          MenuItem(
+            id: '5',
+            name: 'Cake',
+            category: 'Cake',
+            sizes: [ProductSize(id: 9, label: 'Small', priceSen: 600)],
+          ),
+        ]);
+        final repo = MenuRepository(store);
+        final cached = (await repo.fetchItems()).first;
+        store.calls.clear();
+
+        cached.sizes.add(
+          ProductSize(label: 'Large', priceSen: 1000, pointsPerPack: 2),
+        );
+        await repo.save(cached);
+
+        expect(store.calls, [
+          'updateProduct:5',
+          'updateSize:9:600',
+          'insertSize:5:1000',
+        ]);
+        expect(cached.sizes.last.id, 100);
+      },
+    );
 
     test('setting a price on an item with no size inserts one', () async {
       final store = FakeMenuStore();
