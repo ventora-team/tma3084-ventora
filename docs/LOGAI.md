@@ -565,6 +565,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Not yet run: the migration has not been applied to a local Supabase or to a test database. The team must run it locally before the live step.
   - Code and migration diff reviewed against the #91 head `5255dcd`.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/91
+<<<<<<< HEAD
 
 ## AI-030
 
@@ -579,3 +580,20 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Verification & GitHub PR Link:**
   - `flutter test`: 223 passing on this branch. `flutter analyze`: <No issues found! (ran in 5.6s)>.
   - PR: <link to the new PR>
+=======
+## AI-032
+
+- **Date:** 27 Dec 2026
+- **Owner:** AZ-Stacker (Adam), ran the AI and made the changes
+- **Target Feature / Module:** FR-11 accounts and roles: `supabase/functions/admin-set-role/index.ts` and `index_test.ts`
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** Adam's ranked work list, item 5: deploy the `admin-set-role` and `admin-reset-password` edge functions (SRS FR-11). Adam's uncommitted rewrite of `admin-set-role` to the shared owner checks was reviewed before committing.
+- **AI Output Summary:** Moves the caller check onto `_shared/owner.ts`, matching the other admin functions. Only an active owner can change roles. Validates `user_id` and role, refuses changing your own role or the owner's role, and returns 403 "Owner login required" when there is no sign-in. Adds a check that the role update changed a row before the activity log entry is written, so a blocked update is not reported as done. Adds four tests (CORS, method, sign-in, role validation).
+- **Human Refinement & Debugging:**
+  - [To be completed by the reviewer: what was checked by hand, and any change rejected.]
+  - Deno needs `--allow-env` and `--allow-net` to run the tests; without them the tests fail on permissions, not on logic.
+- **Verification & GitHub PR Link:**
+  - `deno test --allow-env --allow-net supabase/functions`: 37 passing on this branch.
+  - Not yet deployed. Deployment needs Mawar's sign-off.
+  - PR: <link to PR #98>
+>>>>>>> origin/develop
