@@ -5,6 +5,12 @@ import 'package:mawar_cake_house/features/inventory/presentation/manage_units_di
 
 void main() {
   testWidgets('rejects duplicate units', (t) async {
+    t.view.devicePixelRatio = 1.0;
+    t.view.physicalSize = const Size(800, 1600);
+    addTearDown(() {
+      t.view.resetPhysicalSize();
+      t.view.resetDevicePixelRatio();
+    });
     final repo = UnitRepository(isInUse: (_) => false);
 
     await t.pumpWidget(
@@ -34,6 +40,12 @@ void main() {
   });
 
   testWidgets('prevents removing a unit used by a product', (t) async {
+    t.view.devicePixelRatio = 1.0;
+    t.view.physicalSize = const Size(800, 1600);
+    addTearDown(() {
+      t.view.resetPhysicalSize();
+      t.view.resetDevicePixelRatio();
+    });
     final repo = UnitRepository(isInUse: (unit) => unit == 'kg');
 
     await t.pumpWidget(

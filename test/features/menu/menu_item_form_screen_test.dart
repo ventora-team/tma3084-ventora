@@ -76,7 +76,7 @@ void main() {
 
     await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
     await t.enterText(
-      find.widgetWithText(TextField, 'Points per unit (loyalty)'),
+      find.widgetWithText(TextField, 'Points per pack (loyalty)'),
       '-5',
     );
 
@@ -90,7 +90,7 @@ void main() {
 
     await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
     await t.enterText(
-      find.widgetWithText(TextField, 'Points per unit (loyalty)'),
+      find.widgetWithText(TextField, 'Points per pack (loyalty)'),
       '2.5',
     );
 
@@ -104,7 +104,7 @@ void main() {
 
     await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
     await t.enterText(
-      find.widgetWithText(TextField, 'Points per unit (loyalty)'),
+      find.widgetWithText(TextField, 'Points per pack (loyalty)'),
       'abc',
     );
 
