@@ -565,7 +565,8 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Not yet run: the migration has not been applied to a local Supabase or to a test database. The team must run it locally before the live step.
   - Code and migration diff reviewed against the #91 head `5255dcd`.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/91
-<<<<<<< HEAD
+
+---
 
 ## AI-030
 
@@ -578,16 +579,34 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Human Refinement & Debugging:**
   - [To be completed by the reviewer: what was checked by hand, and any change rejected.]
 - **Verification & GitHub PR Link:**
-  - `flutter test`: 223 passing on this branch. `flutter analyze`: <No issues found! (ran in 5.6s)>.
-  - PR: <link to the new PR>
-=======
+  - `flutter test`: 223 passing on this branch. `flutter analyze`: No issues found! (ran in 5.6s).
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/95
+
+---
+
+## AI-031
+
+- **Date:** 27 Dec 2026
+- **Owner:** AZ-Stacker (Adam), ran the AI and made the changes
+- **Target Feature / Module:** FR-09 points per pack per size (SRS v1.1): `supabase/migrations/20261226160000_points_per_pack_fr09.sql`, `supabase/tests/fr09_points_per_pack_check.sql`
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** SRS v1.1 FR-09 (points per pack per size), the owner's answer that points are per size, and Adam's ranked work list, item 2.
+- **AI Output Summary:** Adds `points_per_pack` to `product_sizes`, backfilled from `products.points_value`. Adds a default trigger and a sync trigger, both transitional until the per-size form exists. `earn_order_points` now sums quantity times points per pack for each size. The check script has four cases and runs inside a transaction that is rolled back.
+- **Human Refinement & Debugging:**
+  - None
+- **Verification & GitHub PR Link:**
+  - Check script: [pending: result of `fr09_points_per_pack_check.sql` from the PC run].
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/97
+
+---
+
 ## AI-032
 
 - **Date:** 27 Dec 2026
 - **Owner:** AZ-Stacker (Adam), ran the AI and made the changes
 - **Target Feature / Module:** FR-11 accounts and roles: `supabase/functions/admin-set-role/index.ts` and `index_test.ts`
 - **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
-- **Specification / Prompt Provided:** Adam's ranked work list, item 5: deploy the `admin-set-role` and `admin-reset-password` edge functions (SRS FR-11). Adam's uncommitted rewrite of `admin-set-role` to the shared owner checks was reviewed before committing.
+- **Specification / Prompt Provided:** Adam's ranked work list, item 5: deploy the `admin-set-role` and `admin-reset-password` edge functions (SRS FR-11).
 - **AI Output Summary:** Moves the caller check onto `_shared/owner.ts`, matching the other admin functions. Only an active owner can change roles. Validates `user_id` and role, refuses changing your own role or the owner's role, and returns 403 "Owner login required" when there is no sign-in. Adds a check that the role update changed a row before the activity log entry is written, so a blocked update is not reported as done. Adds four tests (CORS, method, sign-in, role validation).
 - **Human Refinement & Debugging:**
   - [To be completed by the reviewer: what was checked by hand, and any change rejected.]
@@ -595,5 +614,20 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 - **Verification & GitHub PR Link:**
   - `deno test --allow-env --allow-net supabase/functions`: 37 passing on this branch.
   - Not yet deployed. Deployment needs Mawar's sign-off.
-  - PR: <link to PR #98>
->>>>>>> origin/develop
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/98
+
+---
+
+## AI-033
+
+- **Date:** 27 Dec 2026
+- **Owner:** AZ-Stacker (Adam), ran the AI and made the changes
+- **Target Feature / Module:** FR-04 order status names and cleanup: `lib/features/orders/domain/order.dart`, `lib/features/orders/presentation/order_details_screen.dart`, and removal of the unused sample order repository `lib/features/orders/data/order_repository.dart`
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** Adam's ranked work list, item 6: align order status names with the agreed register and remove unused sample orders (SRS v1.0 FR-04).
+- **AI Output Summary:** Order status names aligned to the agreed register in `order.dart` and `order_details_screen.dart`. The sample order repository is removed (49 lines); nothing on develop references it.
+- **Human Refinement & Debugging:**
+  - [To be completed by the reviewer: what was checked by hand, and any change rejected.]
+- **Verification & GitHub PR Link:**
+  - `flutter analyze` and `flutter test`: [pending: results from the PC run].
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/99
