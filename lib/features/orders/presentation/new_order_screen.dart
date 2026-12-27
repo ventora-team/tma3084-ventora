@@ -29,12 +29,20 @@ String _dbChannel(String label) => switch (label) {
   _ => 'other',
 };
 
+/// One order line: a product, the size chosen, and the number of packs.
 class _OrderLine {
-  _OrderLine(this.product, this.quantity);
+  _OrderLine(this.product, this.size, this.quantity);
 
   MenuItem product;
+  ProductSize size;
+
+  /// Packs of this size (count or weight pack, SRS v1.1 FR-06).
   int quantity;
 }
+
+/// Sizes a customer can order: active and saved in the database.
+List<ProductSize> _orderableSizes(MenuItem p) =>
+    [for (final s in p.sizes) if (s.active && s.id != null) s];
 
 class NewOrderScreen extends StatefulWidget {
   const NewOrderScreen({super.key});
@@ -56,7 +64,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   Map<String, dynamic>? _loyalty;
   Timer? _phoneDebounce;
 
-  /// Available products that have a standard size price.
+  /// Available products that have at least one orderable size.
   List<MenuItem> _products = const [];
   bool _loadingProducts = true;
   final List<_OrderLine> _lines = [];
@@ -94,7 +102,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       setState(() {
         _products = [
           for (final p in all)
-            if (p.available && p.sizeId != null && p.priceSen != null) p,
+            if (p.available && _orderableSizes(p).isNotEmpty) p,
         ];
         _loadingProducts = false;
       });
@@ -107,7 +115,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   int get _subtotalSen {
     var sen = 0;
     for (final l in _lines) {
-      sen += (l.product.priceSen ?? 0) * l.quantity;
+      sen += l.size.priceSen * l.quantity;
     }
     return sen;
   }
@@ -318,7 +326,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   void _addLine() {
     if (_products.isEmpty) return;
-    setState(() => _lines.add(_OrderLine(_products.first, 1)));
+    final first = _products.first;
+    setState(
+      () => _lines.add(_OrderLine(first, _orderableSizes(first).first, 1)),
+    );
   }
 
   void _snack(String message) {
@@ -347,7 +358,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           for (final l in _lines)
             {
               'product_id': int.parse(l.product.id),
-              'size_id': l.product.sizeId!,
+              'size_id': l.size.id!,
               'quantity': l.quantity,
             },
         ],
@@ -384,7 +395,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           for (final l in _lines)
             {
               'product_id': int.parse(l.product.id),
-              'size_id': l.product.sizeId!,
+              'size_id': l.size.id!,
               'quantity': l.quantity,
             },
         ],
@@ -649,25 +660,50 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       child: Row(
         children: [
           Expanded(
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: line.product.id,
-              decoration: const InputDecoration(labelText: 'Product'),
-              items: [
-                for (final p in _products)
-                  DropdownMenuItem(
-                    value: p.id,
-                    child: Text(
-                      '${p.name} · RM ${((p.priceSen ?? 0) / 100).toStringAsFixed(2)}',
-                    ),
-                  ),
+            child: Column(
+              children: [
+                DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  initialValue: line.product.id,
+                  decoration: const InputDecoration(labelText: 'Product'),
+                  items: [
+                    for (final p in _products)
+                      DropdownMenuItem(value: p.id, child: Text(p.name)),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() {
+                      final p = _products.firstWhere((p) => p.id == v);
+                      line.product = p;
+                      line.size = _orderableSizes(p).first;
+                    });
+                  },
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int>(
+                  key: ValueKey('size-${line.product.id}'),
+                  isExpanded: true,
+                  initialValue: line.size.id,
+                  decoration: const InputDecoration(labelText: 'Size'),
+                  items: [
+                    for (final s in _orderableSizes(line.product))
+                      DropdownMenuItem(
+                        value: s.id,
+                        child: Text(
+                          '${s.label} · RM ${formatPriceSen(s.priceSen)}',
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() {
+                      line.size = _orderableSizes(
+                        line.product,
+                      ).firstWhere((s) => s.id == v);
+                    });
+                  },
+                ),
               ],
-              onChanged: (v) {
-                if (v == null) return;
-                setState(() {
-                  line.product = _products.firstWhere((p) => p.id == v);
-                });
-              },
             ),
           ),
           IconButton(
