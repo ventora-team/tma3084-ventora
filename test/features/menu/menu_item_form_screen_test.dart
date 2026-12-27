@@ -66,8 +66,29 @@ void main() {
   testWidgets('a price that is not a number is rejected', (t) async {
     await pumpForm(t);
     await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
+    await t.ensureVisible(find.text('Add size'));
+    await t.tap(find.text('Add size'));
+    await t.pump();
+    await t.enterText(find.widgetWithText(TextField, 'Size label'), 'Small');
     await t.enterText(find.widgetWithText(TextField, 'Price'), 'abc');
     await tapSave(t);
     expect(find.text('Enter a valid price.'), findsOneWidget);
+  });
+
+  testWidgets('a weight pack without a pack weight is rejected', (t) async {
+    await pumpForm(t);
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
+    await t.ensureVisible(find.text('Add size'));
+    await t.tap(find.text('Add size'));
+    await t.pump();
+    await t.enterText(find.widgetWithText(TextField, 'Size label'), 'Half kg');
+    await t.enterText(find.widgetWithText(TextField, 'Price'), '20');
+    await t.ensureVisible(find.text('Count (per piece or box)'));
+    await t.tap(find.text('Count (per piece or box)'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Weight pack').last);
+    await t.pumpAndSettle();
+    await tapSave(t);
+    expect(find.text('Enter the pack weight in whole grams.'), findsOneWidget);
   });
 }

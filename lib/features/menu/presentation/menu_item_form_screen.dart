@@ -7,7 +7,7 @@ import '../data/menu_repository.dart';
 import '../domain/category_repository.dart';
 
 // Matches the phone edit screen: Name, Category, Description, Unit,
-// Remove by, Price, Save Changes. Stock comes from batches (Inventory), not here.
+// Remove by, Sizes, Save Changes. Stock comes from batches (Inventory), not here.
 class MenuItemFormScreen extends StatefulWidget {
   const MenuItemFormScreen({super.key, this.item, this.categoryStore});
 
@@ -18,6 +18,38 @@ class MenuItemFormScreen extends StatefulWidget {
 
   @override
   State<MenuItemFormScreen> createState() => _MenuItemFormScreenState();
+}
+
+/// Editable copy of one size. Kept apart from the cached MenuItem so a
+/// cancelled edit changes nothing.
+class _SizeDraft {
+  _SizeDraft(ProductSize? s)
+    : id = s?.id,
+      active = s?.active ?? true,
+      basis = s?.pricingBasis ?? kPricingCount,
+      label = TextEditingController(text: s?.label ?? ''),
+      price = TextEditingController(
+        text: s == null ? '' : formatPriceSen(s.priceSen),
+      ),
+      packWeight = TextEditingController(
+        text: s?.packWeightG?.toString() ?? '',
+      ),
+      points = TextEditingController(text: '${s?.pointsPerPack ?? 0}');
+
+  final int? id;
+  bool active;
+  String basis;
+  final TextEditingController label;
+  final TextEditingController price;
+  final TextEditingController packWeight;
+  final TextEditingController points;
+
+  void dispose() {
+    label.dispose();
+    price.dispose();
+    packWeight.dispose();
+    points.dispose();
+  }
 }
 
 class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
@@ -32,17 +64,13 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   late final _description = TextEditingController(
     text: widget.item?.description ?? '',
   );
-  late final _price = TextEditingController(
-    text: widget.item?.priceSen == null
-        ? ''
-        : formatPriceSen(widget.item!.priceSen!),
-  );
-  late final _points = TextEditingController(
-    text: '${widget.item?.pointsValue ?? 0}',
-  );
+  late final List<_SizeDraft> _sizes = [
+    for (final s in widget.item?.sizes ?? const <ProductSize>[]) _SizeDraft(s),
+  ];
   // Until the categories load, a new item shows Unassigned; see _loadCategories.
   late String _category = widget.item?.category ?? kUnassignedCategory;
   late String _unit = widget.item?.unit ?? defaultUnitFor(_category);
+  late String _displayUnit = widget.item?.displayUnit ?? 'g';
   late DateTime? _removeBy = widget.item?.removeBy;
 
   // Once the user picks a unit, changing the category stops overriding it.
@@ -72,8 +100,9 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   void dispose() {
     _name.dispose();
     _description.dispose();
-    _price.dispose();
-    _points.dispose();
+    for (final s in _sizes) {
+      s.dispose();
+    }
     super.dispose();
   }
 
@@ -97,29 +126,74 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
     });
   }
 
+  void _addSize() => setState(() => _sizes.add(_SizeDraft(null)));
+
+  void _removeSize(_SizeDraft d) {
+    setState(() => _sizes.remove(d));
+    d.dispose();
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Checks every size and returns them in list order, or null after showing
+  /// the first problem.
+  List<ProductSize>? _readSizes() {
+    final sizes = <ProductSize>[];
+    for (var i = 0; i < _sizes.length; i++) {
+      final d = _sizes[i];
+      final label = d.label.text.trim();
+      if (label.isEmpty) {
+        _showError('Enter a label for each size.');
+        return null;
+      }
+      final priceSen = parsePriceSen(d.price.text);
+      if (priceSen == null) {
+        _showError('Enter a valid price.');
+        return null;
+      }
+      int? packWeight;
+      if (d.basis == kPricingWeight) {
+        packWeight = int.tryParse(d.packWeight.text.trim());
+        if (packWeight == null || packWeight <= 0) {
+          _showError('Enter the pack weight in whole grams.');
+          return null;
+        }
+      }
+      final points = int.tryParse(
+        d.points.text.trim().isEmpty ? '0' : d.points.text.trim(),
+      );
+      if (points == null || points < 0) {
+        _showError('Enter whole points, 0 or more.');
+        return null;
+      }
+      sizes.add(
+        ProductSize(
+          id: d.id,
+          label: label,
+          priceSen: priceSen,
+          pricingBasis: d.basis,
+          packWeightG: packWeight,
+          pointsPerPack: points,
+          active: d.active,
+          sortOrder: i,
+        ),
+      );
+    }
+    return sizes;
+  }
+
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Enter a name.')));
+      _showError('Enter a name.');
       return;
     }
-    final priceText = _price.text.trim();
-    final priceSen = priceText.isEmpty ? null : parsePriceSen(priceText);
-    if (priceText.isNotEmpty && priceSen == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Enter a valid price.')));
-      return;
-    }
-    final pointsValue = int.tryParse(
-      _points.text.trim().isEmpty ? '0' : _points.text.trim(),
-    );
-    if (pointsValue == null || pointsValue < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter whole points, 0 or more.')),
-      );
-      return;
-    }
+    final sizes = _readSizes();
+    if (sizes == null) return;
+
     // TODO(OI-xx): which fields are required is not confirmed with the client.
     final item =
         widget.item ??
@@ -129,19 +203,106 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
       ..category = _category
       ..description = _description.text.trim()
       ..unit = _unit
-      ..priceSen = priceSen
-      ..pointsValue = pointsValue
+      ..displayUnit = _displayUnit
+      ..sizes = sizes
       ..removeBy = _removeBy;
     try {
       await _repo.save(item);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not save: $e')));
+      _showError('Could not save: $e');
       return;
     }
     if (!mounted) return;
     Navigator.of(context).pop(true);
+  }
+
+  Widget _sizeCard(_SizeDraft d) {
+    final isWeight = d.basis == kPricingWeight;
+    return Card(
+      key: ObjectKey(d),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: d.label,
+                    decoration: const InputDecoration(labelText: 'Size label'),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Remove size',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => _removeSize(d),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: d.basis,
+              decoration: const InputDecoration(labelText: 'Priced by'),
+              items: const [
+                DropdownMenuItem(
+                  value: kPricingCount,
+                  child: Text('Count (per piece or box)'),
+                ),
+                DropdownMenuItem(
+                  value: kPricingWeight,
+                  child: Text('Weight pack'),
+                ),
+              ],
+              onChanged: (v) => setState(() => d.basis = v ?? d.basis),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: d.price,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Price',
+                helperText: 'Price per pack in RM.',
+              ),
+            ),
+            if (isWeight) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: d.packWeight,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Pack weight (g)',
+                  helperText: 'Grams in one pack, for example 500.',
+                  suffixText: _displayUnit == 'kg' ? null : 'g',
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            TextField(
+              controller: d.points,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Points per pack (loyalty)',
+                helperText: 'Whole points per pack when the order is completed. 0 for none.',
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('On the menu'),
+              subtitle: const Text(
+                'Off hides this size from the customer menu.',
+              ),
+              value: d.active,
+              onChanged: (v) => setState(() => d.active = v),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -219,19 +380,30 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _price,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Price'),
+          DropdownButtonFormField<String>(
+            initialValue: _displayUnit,
+            decoration: const InputDecoration(
+              labelText: 'Show weights in',
+              helperText: 'Used for weight packs on the menu and receipts.',
+            ),
+            items: const [
+              DropdownMenuItem(value: 'g', child: Text('grams (g)')),
+              DropdownMenuItem(value: 'kg', child: Text('kilograms (kg)')),
+            ],
+            onChanged: (v) => setState(() => _displayUnit = v ?? _displayUnit),
+          ),
+          const SizedBox(height: 20),
+          Text('Sizes', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          const Text(
+            'Each size has its own price and points. Switch a size off to hide it.',
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _points,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Points per unit (loyalty)',
-              helperText: 'Whole points earned per unit when the order is completed. 0 for none.',
-            ),
+          for (final s in _sizes) _sizeCard(s),
+          OutlinedButton.icon(
+            onPressed: _addSize,
+            icon: const Icon(Icons.add),
+            label: const Text('Add size'),
           ),
           const SizedBox(height: 24),
           FilledButton(onPressed: _save, child: const Text('Save Changes')),
