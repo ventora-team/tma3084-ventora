@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -24,11 +23,7 @@ void main() {
       httpClient: MockClient((request) async {
         if (request.url.path.endsWith('/rest/v1/activity_log')) {
           if (failActivityRequest) {
-            return http.Response(
-              'Test error',
-              500,
-              request: request,
-            );
+            return http.Response('Test error', 500, request: request);
           }
 
           return http.Response(
@@ -37,7 +32,8 @@ void main() {
             request: request,
             headers: {
               'content-type': 'application/json',
-              'content-range': '0-${mockActivities.length - 1}/${mockActivities.length}',
+              'content-range':
+                  '0-${mockActivities.length - 1}/${mockActivities.length}',
             },
           );
         }
@@ -73,9 +69,7 @@ void main() {
 
   Future<void> openPage(WidgetTester tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: ActivityLogPage()),
-      ),
+      const MaterialApp(home: Scaffold(body: ActivityLogPage())),
     );
     await tester.pumpAndSettle();
   }
@@ -88,22 +82,15 @@ void main() {
     expect(find.text('Password changed'), findsOneWidget);
   });
 
-  testWidgets('displays the correct icons for activity types', (
-    tester,
-  ) async {
+  testWidgets('displays the correct icons for activity types', (tester) async {
     await openPage(tester);
 
     expect(find.byIcon(Icons.person_outline), findsOneWidget);
-    expect(
-      find.byIcon(Icons.admin_panel_settings_outlined),
-      findsOneWidget,
-    );
+    expect(find.byIcon(Icons.admin_panel_settings_outlined), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
   });
 
-  testWidgets('displays empty state when there is no activity', (
-    tester,
-  ) async {
+  testWidgets('displays empty state when there is no activity', (tester) async {
     mockActivities = [];
 
     await openPage(tester);
@@ -111,9 +98,7 @@ void main() {
     expect(find.text('No activity yet.'), findsOneWidget);
   });
 
-  testWidgets('displays error when activity loading fails', (
-    tester,
-  ) async {
+  testWidgets('displays error when activity loading fails', (tester) async {
     failActivityRequest = true;
 
     await openPage(tester);
@@ -138,9 +123,7 @@ void main() {
     expect(find.text('Could not load activity.'), findsNothing);
   });
 
-  testWidgets('uses fallback icon for unknown activity type', (
-    tester,
-  ) async {
+  testWidgets('uses fallback icon for unknown activity type', (tester) async {
     mockActivities = [
       {
         'id': 4,

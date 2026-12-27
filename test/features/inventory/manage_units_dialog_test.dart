@@ -4,7 +4,6 @@ import 'package:mawar_cake_house/features/inventory/domain/unit_repository.dart'
 import 'package:mawar_cake_house/features/inventory/presentation/manage_units_dialog.dart';
 
 void main() {
-
   testWidgets('rejects duplicate units', (t) async {
     final repo = UnitRepository(isInUse: (_) => false);
 

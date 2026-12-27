@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -45,15 +44,17 @@ void main() {
 
         if (path.endsWith('/rest/v1/orders')) {
           if (failOrderRequest) {
-            return http.Response(
-              'Test error',
-              500,
-              request: request,
-            );
+            return http.Response('Test error', 500, request: request);
           }
 
           return http.Response(
-            jsonEncode(hasCustomerOrder ? [{'id': 101}] : []),
+            jsonEncode(
+              hasCustomerOrder
+                  ? [
+                      {'id': 101},
+                    ]
+                  : [],
+            ),
             200,
             request: request,
             headers: {
@@ -105,17 +106,12 @@ void main() {
 
   Future<void> openPage(WidgetTester tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: LoyaltyPage()),
-      ),
+      const MaterialApp(home: Scaffold(body: LoyaltyPage())),
     );
     await tester.pumpAndSettle();
   }
 
-  Future<void> searchCustomer(
-    WidgetTester tester,
-    String phone,
-  ) async {
+  Future<void> searchCustomer(WidgetTester tester, String phone) async {
     await tester.enterText(find.byType(TextField), phone);
     await tester.tap(find.text('Find customer'));
     await tester.pumpAndSettle();
@@ -127,10 +123,7 @@ void main() {
     expect(find.text('Points Management'), findsOneWidget);
     expect(find.text('Customer phone number'), findsOneWidget);
     expect(find.text('Find customer'), findsOneWidget);
-    expect(
-      find.text('Customer details will appear here.'),
-      findsOneWidget,
-    );
+    expect(find.text('Customer details will appear here.'), findsOneWidget);
     expect(find.text('NO HISTORY'), findsOneWidget);
   });
 
@@ -140,10 +133,7 @@ void main() {
     await tester.tap(find.text('Find customer'));
     await tester.pump();
 
-    expect(
-      find.text('Please enter a phone number.'),
-      findsOneWidget,
-    );
+    expect(find.text('Please enter a phone number.'), findsOneWidget);
   });
 
   testWidgets('rejects invalid Malaysian phone number', (tester) async {
@@ -175,9 +165,7 @@ void main() {
     expect(find.text('NO HISTORY'), findsOneWidget);
   });
 
-  testWidgets('displays customer balance and points history', (
-    tester,
-  ) async {
+  testWidgets('displays customer balance and points history', (tester) async {
     await openPage(tester);
     await searchCustomer(tester, '0192684698');
 
@@ -193,9 +181,7 @@ void main() {
     expect(find.text('-20 pts'), findsOneWidget);
   });
 
-  testWidgets('displays error when customer lookup fails', (
-    tester,
-  ) async {
+  testWidgets('displays error when customer lookup fails', (tester) async {
     failOrderRequest = true;
 
     await openPage(tester);
@@ -203,9 +189,7 @@ void main() {
 
     expect(find.text('ERROR'), findsOneWidget);
     expect(
-      find.text(
-        'Unable to retrieve customer data. Please try again.',
-      ),
+      find.text('Unable to retrieve customer data. Please try again.'),
       findsOneWidget,
     );
   });
@@ -227,9 +211,6 @@ void main() {
     await tester.tap(find.text('Agree'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Unable to save customer consent.'),
-      findsOneWidget,
-    );
+    expect(find.text('Unable to save customer consent.'), findsOneWidget);
   });
 }

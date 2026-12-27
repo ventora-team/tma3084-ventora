@@ -71,7 +71,6 @@ void main() {
     expect(find.text('Enter a valid price.'), findsOneWidget);
   });
 
-
   testWidgets('negative loyalty points are rejected', (t) async {
     await pumpForm(t);
 
@@ -83,10 +82,7 @@ void main() {
 
     await tapSave(t);
 
-    expect(
-      find.text('Enter whole points, 0 or more.'),
-      findsOneWidget,
-    );
+    expect(find.text('Enter whole points, 0 or more.'), findsOneWidget);
   });
 
   testWidgets('decimal loyalty points are rejected', (t) async {
@@ -100,10 +96,7 @@ void main() {
 
     await tapSave(t);
 
-    expect(
-      find.text('Enter whole points, 0 or more.'),
-      findsOneWidget,
-    );
+    expect(find.text('Enter whole points, 0 or more.'), findsOneWidget);
   });
 
   testWidgets('non-numeric loyalty points are rejected', (t) async {
@@ -117,10 +110,6 @@ void main() {
 
     await tapSave(t);
 
-    expect(
-      find.text('Enter whole points, 0 or more.'),
-      findsOneWidget,
-    );
+    expect(find.text('Enter whole points, 0 or more.'), findsOneWidget);
   });
-
 }

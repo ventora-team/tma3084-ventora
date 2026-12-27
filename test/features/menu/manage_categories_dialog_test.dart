@@ -12,14 +12,13 @@ class _StubStore implements MenuStore {
 }
 
 void main() {
-
   testWidgets('rejects duplicate category names', (t) async {
     t.view.devicePixelRatio = 1.0;
     t.view.physicalSize = const Size(800, 1600);
-addTearDown(() {
-  t.view.resetPhysicalSize();
-  t.view.resetDevicePixelRatio();
-});
+    addTearDown(() {
+      t.view.resetPhysicalSize();
+      t.view.resetDevicePixelRatio();
+    });
     final repo = CategoryRepository(
       menu: MenuRepository(_StubStore()),
       store: MemoryCategoryStore(),
@@ -46,22 +45,19 @@ addTearDown(() {
     await t.tap(find.text('Add category'));
     await t.pumpAndSettle();
 
-    expect(
-      find.text('"Limited" is already in the list.'),
-      findsOneWidget,
-    );
+    expect(find.text('"Limited" is already in the list.'), findsOneWidget);
 
     await t.tap(find.text('Done'));
     await t.pumpAndSettle();
   });
 
   testWidgets('rejects reserved category names', (t) async {
-     t.view.devicePixelRatio = 1.0;
-     t.view.physicalSize = const Size(800, 1600);
-  addTearDown(() {
-    t.view.resetPhysicalSize();
-    t.view.resetDevicePixelRatio();
-  });
+    t.view.devicePixelRatio = 1.0;
+    t.view.physicalSize = const Size(800, 1600);
+    addTearDown(() {
+      t.view.resetPhysicalSize();
+      t.view.resetDevicePixelRatio();
+    });
     final repo = CategoryRepository(
       menu: MenuRepository(_StubStore()),
       store: MemoryCategoryStore(),
@@ -88,10 +84,7 @@ addTearDown(() {
     await t.tap(find.text('Add category'));
     await t.pumpAndSettle();
 
-    expect(
-      find.text('"Unassigned" is reserved.'),
-      findsOneWidget,
-    );
+    expect(find.text('"Unassigned" is reserved.'), findsOneWidget);
 
     await t.tap(find.text('Done'));
     await t.pumpAndSettle();
