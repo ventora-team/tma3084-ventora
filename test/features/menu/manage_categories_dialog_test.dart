@@ -12,6 +12,91 @@ class _StubStore implements MenuStore {
 }
 
 void main() {
+
+  testWidgets('rejects duplicate category names', (t) async {
+    t.view.devicePixelRatio = 1.0;
+    t.view.physicalSize = const Size(800, 1600);
+addTearDown(() {
+  t.view.resetPhysicalSize();
+  t.view.resetDevicePixelRatio();
+});
+    final repo = CategoryRepository(
+      menu: MenuRepository(_StubStore()),
+      store: MemoryCategoryStore(),
+    );
+    await repo.load();
+
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showManageCategories(context, repo),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await t.tap(find.text('Open'));
+    await t.pumpAndSettle();
+
+    await t.enterText(find.byType(TextField), 'Limited');
+    await t.tap(find.text('Add category'));
+    await t.pumpAndSettle();
+
+    expect(
+      find.text('"Limited" is already in the list.'),
+      findsOneWidget,
+    );
+
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('rejects reserved category names', (t) async {
+     t.view.devicePixelRatio = 1.0;
+     t.view.physicalSize = const Size(800, 1600);
+  addTearDown(() {
+    t.view.resetPhysicalSize();
+    t.view.resetDevicePixelRatio();
+  });
+    final repo = CategoryRepository(
+      menu: MenuRepository(_StubStore()),
+      store: MemoryCategoryStore(),
+    );
+    await repo.load();
+
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showManageCategories(context, repo),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await t.tap(find.text('Open'));
+    await t.pumpAndSettle();
+
+    await t.enterText(find.byType(TextField), 'Unassigned');
+    await t.tap(find.text('Add category'));
+    await t.pumpAndSettle();
+
+    expect(
+      find.text('"Unassigned" is reserved.'),
+      findsOneWidget,
+    );
+
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+  });
+
   testWidgets('owner adds, removes and closes categories in the dialog', (
     t,
   ) async {

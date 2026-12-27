@@ -70,4 +70,57 @@ void main() {
     await tapSave(t);
     expect(find.text('Enter a valid price.'), findsOneWidget);
   });
+
+
+  testWidgets('negative loyalty points are rejected', (t) async {
+    await pumpForm(t);
+
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
+    await t.enterText(
+      find.widgetWithText(TextField, 'Points per unit (loyalty)'),
+      '-5',
+    );
+
+    await tapSave(t);
+
+    expect(
+      find.text('Enter whole points, 0 or more.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('decimal loyalty points are rejected', (t) async {
+    await pumpForm(t);
+
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
+    await t.enterText(
+      find.widgetWithText(TextField, 'Points per unit (loyalty)'),
+      '2.5',
+    );
+
+    await tapSave(t);
+
+    expect(
+      find.text('Enter whole points, 0 or more.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('non-numeric loyalty points are rejected', (t) async {
+    await pumpForm(t);
+
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
+    await t.enterText(
+      find.widgetWithText(TextField, 'Points per unit (loyalty)'),
+      'abc',
+    );
+
+    await tapSave(t);
+
+    expect(
+      find.text('Enter whole points, 0 or more.'),
+      findsOneWidget,
+    );
+  });
+
 }
