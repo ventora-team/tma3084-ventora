@@ -31,6 +31,7 @@ class Order {
   final int? dbId;
   final String customer;
   final DateTime pickupDate;
+
   /// Grand total in sen (integer money, SRS BR-02).
   final int totalSen;
   final String channel;
