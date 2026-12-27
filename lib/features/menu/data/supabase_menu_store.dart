@@ -90,7 +90,7 @@ class SupabaseMenuStore implements MenuStore {
   /// a count pack stores none.
   static Map<String, dynamic> _sizeData(String? productId, ProductSize s) =>
       <String, dynamic>{
-        if (productId != null) 'product_id': productId,
+        'product_id': ?productId,
         'label': s.label,
         'price_sen': s.priceSen,
         'pricing_basis': s.pricingBasis,
