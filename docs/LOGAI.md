@@ -565,6 +565,22 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Not yet run: the migration has not been applied to a local Supabase or to a test database. The team must run it locally before the live step.
   - Code and migration diff reviewed against the #91 head `5255dcd`.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/91
+<<<<<<< HEAD
+
+## AI-030
+
+- **Date:** 27 Dec 2026
+- **Owner:** AZ-Stacker (Adam), ran the AI and made the changes
+- **Target Feature / Module:** Money in integer sen (SRS BR-02): `lib/features/orders/domain/order.dart`, `order_rules.dart`, `pending_payment.dart`, order list and details screens, menu price display and form, and matching tests
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** Adam's ranked work list, item 4: money to integer sen. SRS v1.0 BR-02 and FR-05: deposit is 30%, rounded half-up to whole sen.
+- **AI Output Summary:** `Order.total` (double) changed to `totalSen` (int). Deposit and balance are computed in sen with the same half-up rule as the server. The parse, deposit and balance helpers in `order_rules` return sen. Display uses `formatRinggit` and `formatPriceSen`. Tests updated to sen values. Vouchers stay in RM and are converted to sen when applied.
+- **Human Refinement & Debugging:**
+  - [To be completed by the reviewer: what was checked by hand, and any change rejected.]
+- **Verification & GitHub PR Link:**
+  - `flutter test`: 223 passing on this branch. `flutter analyze`: <No issues found! (ran in 5.6s)>.
+  - PR: <link to the new PR>
+=======
 ## AI-032
 
 - **Date:** 27 Dec 2026
@@ -580,3 +596,4 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `deno test --allow-env --allow-net supabase/functions`: 37 passing on this branch.
   - Not yet deployed. Deployment needs Mawar's sign-off.
   - PR: <link to PR #98>
+>>>>>>> origin/develop

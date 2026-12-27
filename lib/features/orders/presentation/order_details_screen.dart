@@ -291,12 +291,12 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  String _money(double v) => 'RM ${v.toStringAsFixed(2)}';
+  String _money(int sen) => formatRinggit(sen);
 
   String get _readyMessage {
     final p = o.pickupDate;
     return 'Hi ${o.customer}, your order ${o.id} is ready for collection on '
-        '${p.day}/${p.month}/${p.year}. Balance due: ${_money(o.balance)}. '
+        '${p.day}/${p.month}/${p.year}. Balance due: ${_money(o.balanceSen)}. '
         'Thank you for choosing Mawar Cake House.';
   }
 
@@ -354,9 +354,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  _row('Total', _money(o.total)),
-                  _row('Deposit (30%)', _money(o.deposit)),
-                  _row('Balance', _money(o.balance)),
+                  _row('Total', _money(o.totalSen)),
+                  _row('Deposit (30%)', _money(o.depositSen)),
+                  _row('Balance', _money(o.balanceSen)),
                 ],
               ),
             ),

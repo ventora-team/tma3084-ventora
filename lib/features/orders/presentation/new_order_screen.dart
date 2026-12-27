@@ -658,7 +658,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   DropdownMenuItem(
                     value: p.id,
                     child: Text(
-                      '${p.name} · RM ${((p.priceSen ?? 0) / 100).toStringAsFixed(2)}',
+                      '${p.name} · ${formatPriceSen(p.priceSen ?? 0)}',
                     ),
                   ),
               ],
