@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/money.dart';
 import '../domain/order.dart';
 import '../data/supabase_order_store.dart';
 import 'new_order_screen.dart';
@@ -135,8 +136,8 @@ class _OrderCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       'Pickup ${p.day}/${p.month}/${p.year}\n'
-                      'Deposit ${order.deposit.toStringAsFixed(2)} · '
-                      'Balance ${order.balance.toStringAsFixed(2)}\n'
+                      'Deposit ${formatRinggit(order.depositSen).replaceFirst('RM ', '')} · '
+                      'Balance ${formatRinggit(order.balanceSen).replaceFirst('RM ', '')}\n'
                       '$allergy',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
@@ -152,7 +153,7 @@ class _OrderCard extends StatelessWidget {
                 children: [
                   _StatusPill(status: order.status),
                   const SizedBox(height: 4),
-                  Text(order.total.toStringAsFixed(2)),
+                  Text(formatRinggit(order.totalSen).replaceFirst('RM ', '')),
                 ],
               ),
             ],

@@ -24,17 +24,17 @@ class MenuItemFormScreen extends StatefulWidget {
 /// cancelled edit changes nothing.
 class _SizeDraft {
   _SizeDraft(ProductSize? s)
-    : id = s?.id,
-      active = s?.active ?? true,
-      basis = s?.pricingBasis ?? kPricingCount,
-      label = TextEditingController(text: s?.label ?? ''),
-      price = TextEditingController(
-        text: s == null ? '' : formatPriceSen(s.priceSen),
-      ),
-      packWeight = TextEditingController(
-        text: s?.packWeightG?.toString() ?? '',
-      ),
-      points = TextEditingController(text: '${s?.pointsPerPack ?? 0}');
+      : id = s?.id,
+        active = s?.active ?? true,
+        basis = s?.pricingBasis ?? kPricingCount,
+        label = TextEditingController(text: s?.label ?? ''),
+        price = TextEditingController(
+          text: s == null ? '' : formatPriceSen(s.priceSen),
+        ),
+        packWeight = TextEditingController(
+          text: s?.packWeightG?.toString() ?? '',
+        ),
+        points = TextEditingController(text: '${s?.pointsPerPack ?? 0}');
 
   final int? id;
   bool active;
@@ -65,7 +65,8 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
     text: widget.item?.description ?? '',
   );
   late final List<_SizeDraft> _sizes = [
-    for (final s in widget.item?.sizes ?? const <ProductSize>[]) _SizeDraft(s),
+    for (final s in widget.item?.sizes ?? const <ProductSize>[])
+      _SizeDraft(s),
   ];
   // Until the categories load, a new item shows Unassigned; see _loadCategories.
   late String _category = widget.item?.category ?? kUnassignedCategory;
@@ -134,8 +135,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Checks every size and returns them in list order, or null after showing
@@ -261,9 +261,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
             const SizedBox(height: 8),
             TextField(
               controller: d.price,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
                 labelText: 'Price',
                 helperText: 'Price per pack in RM.',
@@ -287,15 +285,14 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
                 labelText: 'Points per pack (loyalty)',
-                helperText: 'Whole points per pack when the order is completed. 0 for none.',
+                helperText:
+                    'Whole points per pack when the order is completed. 0 for none.',
               ),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('On the menu'),
-              subtitle: const Text(
-                'Off hides this size from the customer menu.',
-              ),
+              subtitle: const Text('Off hides this size from the customer menu.'),
               value: d.active,
               onChanged: (v) => setState(() => d.active = v),
             ),

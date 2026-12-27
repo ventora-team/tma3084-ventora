@@ -3,15 +3,15 @@ import 'package:mawar_cake_house/features/orders/domain/order_rules.dart';
 
 void main() {
   group('deposit and balance (FR-05, BR-01)', () {
-    test('RM100 gives RM30 deposit and RM70 balance', () {
-      expect(depositOf(100), closeTo(30, 0.001));
-      expect(balanceOf(100), closeTo(70, 0.001));
+    test('RM100 (10000 sen) gives RM30 deposit and RM70 balance', () {
+      expect(depositOf(10000), 3000);
+      expect(balanceOf(10000), 7000);
     });
   });
 
   group('total input (FR-05)', () {
-    test('accepts a positive number, ignoring spaces', () {
-      expect(parseTotal(' 85.5 '), 85.5);
+    test('accepts a positive amount in sen, ignoring spaces', () {
+      expect(parseTotal(' 85.5 '), 8550);
     });
 
     test('rejects zero, negative and text', () {

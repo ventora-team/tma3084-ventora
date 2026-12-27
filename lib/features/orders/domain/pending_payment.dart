@@ -1,3 +1,5 @@
+import 'money.dart';
+
 /// A DuitNow or bank payment waiting for staff to verify it (FR-05).
 class PendingPayment {
   const PendingPayment({
@@ -20,7 +22,7 @@ class PendingPayment {
   /// 'duitnow_qr', 'bank_transfer' or 'other'.
   final String method;
 
-  String get amountLabel => 'RM ${(amountSen / 100).toStringAsFixed(2)}';
+  String get amountLabel => formatRinggit(amountSen);
 
   String get stageLabel => stage == 'deposit' ? 'Deposit' : 'Balance';
 
