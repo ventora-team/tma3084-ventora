@@ -20,8 +20,8 @@ void main() {
   });
 
   test('deposit is 30% and balance is 70% of the total', () {
-    expect(depositOf(100), closeTo(30, 0.001));
-    expect(balanceOf(100), closeTo(70, 0.001));
+    expect(depositOf(10000), 3000);
+    expect(balanceOf(10000), 7000);
   });
 
   testWidgets('choosing Other asks for a description', (t) async {

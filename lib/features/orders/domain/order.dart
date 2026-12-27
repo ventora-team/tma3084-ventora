@@ -1,12 +1,14 @@
+import 'order_rules.dart';
+
 enum OrderStatus { received, depositPaid, preparing, ready, collected }
 
 extension OrderStatusLabel on OrderStatus {
   String get label => switch (this) {
-    OrderStatus.received => 'Received',
-    OrderStatus.depositPaid => 'Deposit paid',
+    OrderStatus.received => 'Pending Confirmation',
+    OrderStatus.depositPaid => 'Confirmed',
     OrderStatus.preparing => 'Preparing',
     OrderStatus.ready => 'Ready',
-    OrderStatus.collected => 'Collected',
+    OrderStatus.collected => 'Completed',
   };
 }
 
@@ -15,7 +17,7 @@ class Order {
     required this.id,
     required this.customer,
     required this.pickupDate,
-    required this.total,
+    required this.totalSen,
     required this.status,
     this.channel = 'WhatsApp',
     this.size = 'Medium',
@@ -29,7 +31,9 @@ class Order {
   final int? dbId;
   final String customer;
   final DateTime pickupDate;
-  final double total;
+
+  /// Grand total in sen (integer money, SRS BR-02).
+  final int totalSen;
   final String channel;
   final String size;
   final List<String> allergens;
@@ -44,8 +48,7 @@ class Order {
       ? ''
       : allergens.join(', ');
 
-  // FR-05: deposit is 30% of the total. Recorded only, not processed.
-  // TODO(OI-xx): cent rounding rule not confirmed.
-  double get deposit => total * 0.3;
-  double get balance => total - deposit;
+  // FR-05: deposit is 30% of the total, half-up to whole sen (BR-01). Recorded only, not processed.
+  int get depositSen => depositOf(totalSen);
+  int get balanceSen => balanceOf(totalSen);
 }
