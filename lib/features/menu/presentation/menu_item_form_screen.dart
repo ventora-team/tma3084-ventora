@@ -33,7 +33,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
     text: widget.item?.description ?? '',
   );
   late final _price = TextEditingController(
-    text: widget.item?.price?.toStringAsFixed(2) ?? '',
+    text: widget.item?.priceSen == null ? '' : formatPriceSen(widget.item!.priceSen!),
   );
   late final _points = TextEditingController(
     text: '${widget.item?.pointsValue ?? 0}',
