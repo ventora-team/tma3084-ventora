@@ -277,7 +277,7 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
                 decoration: InputDecoration(
                   labelText: 'Pack weight (g)',
                   helperText: 'Grams in one pack, for example 500.',
-                  suffixText: _displayUnit == 'kg' ? null : 'g',
+                  suffixText: 'g',
                 ),
               ),
             ],
