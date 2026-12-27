@@ -17,7 +17,7 @@ export async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   const actor = await callerId(req);
-  if (!actor) return json({ error: "Not signed in" }, 401);
+  if (!actor) return json({ error: "Owner login required" }, 403);
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;

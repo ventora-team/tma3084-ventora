@@ -12,11 +12,11 @@ Deno.test("GET is refused with 405", async () => {
   assertEquals(res.status, 405);
 });
 
-Deno.test("a call without a signed-in user is refused with 401", async () => {
+Deno.test("a call without a signed-in user is refused with 403", async () => {
   const res = await handler(
     new Request("http://localhost/", { method: "POST", body: "{}" }),
   );
-  assertEquals(res.status, 401);
+  assertEquals(res.status, 403);
 });
 
 Deno.test("role must be staff or admin", () => {
