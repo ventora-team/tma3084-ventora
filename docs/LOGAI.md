@@ -565,3 +565,16 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - Not yet run: the migration has not been applied to a local Supabase or to a test database. The team must run it locally before the live step.
   - Code and migration diff reviewed against the #91 head `5255dcd`.
   - PR: https://github.com/ventora-team/tma3084-ventora/pull/91
+
+---
+
+## AI-030
+
+- **Date:** 27 Dec 2026
+- **Owner:** Md Habibullah Habib (102349)
+- **Target Feature / Module:** FR-08 customer QR menu, SDS 6.4, UI-20 (`qr-menu/script.js`, `qr-menu/style.css`, `qr-menu/README.md`)
+- **AI Tool & Model Used:** ChatGPT (OpenAI; model not confirmed)
+- **Specification / Prompt Provided:** The FR-08 and v1.1 requirements from the team: read-only public menu, category grouping, availability, integer-sen pricing, pack weights and count units, 60-second polling, last-updated time, offline handling, existing Netlify QR, and supplied shop logo.
+- **AI Output Summary:** Suggested JavaScript and CSS updates for the public menu, plus README instructions. Implemented grouped product display, size and availability labels, integer-sen formatting, polling, and retention of the last good response in memory. The older public view is handled without inventing unavailable fields.
+- **Human Refinement & Debugging:** Habibullah created a new feature branch from develop, opened the project in VS Code, applied and saved the suggested changes, started the local server, and checked the displayed menu and changing last-updated time. Photos were absent in the current live data.
+- **Verification & GitHub PR Link:** JavaScript syntax and Git diff whitespace checked. Eleven simulated-data logic checks passed (not live acceptance tests). Local live menu opened and polling was observed by Habibullah. The live public view lacks the new availability and size metadata; actual sold-out, weight-pack, approved image/logo and phone accessibility tests remain pending. PR link to be added after opening the PR.
