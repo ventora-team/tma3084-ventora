@@ -379,6 +379,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `flutter test test/features/ai/ai_service_test.dart`: 10/10 passed.
   - `flutter test test/widget_test.dart test/features/accessibility_test.dart`: 20 passed, 1 skipped.
   - `deno test --allow-env supabase/functions/ai-reply-draft`: 16/16 passed.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/66
   - Reviewer: Zulirfan (`TheCruelz`).
 
 ---
@@ -400,6 +401,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `flutter analyze --no-pub`: no issues found.
   - `flutter test --no-pub test/features/templates/reply_templates_test.dart`: 6/6 passed.
   - `flutter test --no-pub test/widget_test.dart test/features/accessibility_test.dart`: passed (1 skipped as before).
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/70
   - Issue: #69. Reviewer: Zulirfan (`TheCruelz`).
 
 ---
@@ -548,7 +550,7 @@ One entry per significant AI-assisted piece of work, using the fields from secti
   - `flutter analyze --no-pub`: no issues found.
   - `flutter test --no-pub --coverage`: `219` passed, `0` skipped, `60.87%` line coverage (`2897/4759`).
   - `deno test --allow-env` (`ai-reply-draft`, `admin-create-staff`, `admin-set-active`, `admin-reset-password`): `33` passed, `0` failed.
-  - Follow-up PR opened from `fix/nasriq-v11-sync` to `develop` (reviewer `TheCruelz`).
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/93 (reviewer `TheCruelz`).
 
 
 ## AI-029

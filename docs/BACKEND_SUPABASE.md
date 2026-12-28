@@ -2,7 +2,7 @@
 
 Owner: Nasriq (backend and AI). Covers the tasks from 14 Nov: tables, username login, public QR menu, Gemini test call.
 
-Live project: `mawar-cake-house` (free plan, Singapore), https://pdnhqcjlyszohoxnxzeg.supabase.co , in Nasriq's Supabase organization. Nasriq's migrations through `20261223140000_activity_log_owner_only.sql` (including `reply_templates`, `enquiries`, `complaints` v0.2) and Adam's `FR-01`..`FR-10`/`FR-21` migrations through `20261225150000_phone_canonical.sql` are applied live (confirm `20261223150000_activity_log_purge_schedule.sql` with Adam before M4). Ask Nasriq or Adam for dashboard access if needed.
+Live project: `mawar-cake-house` (free plan, Singapore), https://pdnhqcjlyszohoxnxzeg.supabase.co , in Nasriq's Supabase organization. All 42 migrations through `20261226170000_sizes_and_packs_fr06.sql` are applied live (including `20261223150000_activity_log_purge_schedule.sql`, `20261226110000`/`120000` FR-16, `20261226150000` Trash purge cron, `20261226160000` FR-09 points per pack, and `20261226170000` FR-06 sizes and packs, pushed 28 Dec 2026). All four `pg_cron` jobs (`points-hold-alerts`, `purge-activity-log`, `purge-communication-trash`, `refresh-alerts`) are active, `ai-reply-draft` v2 is active, and the legacy `gemini-test` function has been deleted. Ask Nasriq or Adam for dashboard access if needed.
 
 ## Files
 
@@ -17,7 +17,7 @@ Live project: `mawar-cake-house` (free plan, Singapore), https://pdnhqcjlyszohox
 | `supabase/migrations/20261129000100_activity_log.sql` | Append-only `activity_log` table (owner-readable) and `log_event()` RPC |
 | `supabase/migrations/20261201000000_complaints.sql` | `complaints` table (staff `INSERT`-only RLS; owner/admin `SELECT`/`UPDATE`/`DELETE`) |
 | `supabase/migrations/20261222230000_reply_templates.sql` | `template_categories` and `reply_templates` tables (nullable `category_id` = `Unassigned`, `ON DELETE SET NULL`, RLS `is_staff()` read / `is_owner()` write, 3 seeded fallback templates). Merged in PR #70; live 23 Dec |
-| `supabase/migrations/20261223120000_enquiries_fr17.sql`, `...26150000_comm_log_trash_purge_schedule.sql` | `enquiries` (`ENQ-YYYY-MM-XXXX`, open/resolved, nullable `order_id`, owner/admin assign & reopen, auto-unassign on deactivate), `communication_log` (staff own / owner & admin all / owner-only 30-day Trash soft-delete), and daily `pg_cron` Trash purge schedule. `20261223120000` merged in PR #73 and live 23 Dec; `20261226150000` pending live apply |
+| `supabase/migrations/20261223120000_enquiries_fr17.sql`, `...26150000_comm_log_trash_purge_schedule.sql` | `enquiries` (`ENQ-YYYY-MM-XXXX`, open/resolved, nullable `order_id`, owner/admin assign & reopen, auto-unassign on deactivate), `communication_log` (staff own / owner & admin all / owner-only 30-day Trash soft-delete), and daily `pg_cron` Trash purge schedule. `20261223120000` merged in PR #73 and live 23 Dec; `20261226150000` merged in PR #93 and live (active `purge-communication-trash` cron) |
 | `supabase/migrations/20261223130000_complaints_released_fr_ai_02.sql` | Updates `complaints` (`released` status, nullable `order_id`, staff read own flagged rows) and allows `complaint_release` in `activity_log`. Merged in PR #77; live 23 Dec |
 | `supabase/migrations/20261223140000_activity_log_owner_only.sql`, `...23150000_activity_log_purge_schedule.sql` | `is_strict_owner()` activity log read policy, 1-month purge function, and daily `pg_cron` schedule (`FR-12`) |
 | `supabase/functions/ai-reply-draft/` | AI reply draft Edge Function (`is_staff`, server-side complaint guard before quota/Gemini unless `released: true`, `use_ai_quota`, `products` + `product_sizes(label)` menu context without prices, `language` `en`/`ms`, financial/phone/self-intro name redaction, distinct error `reason` codes, 7.5 s timeout, key in Supabase secrets; renamed from `gemini-test` in PR #65 and deployed live 23 Dec) |
@@ -126,5 +126,5 @@ It uses the fixed model `gemini-3.5-flash-lite` (about 1.5 s per reply). Do not 
 
 ## Follow-ups
 
-- Apply `20261226150000_comm_log_trash_purge_schedule.sql` (`purge_expired_communication_trash()` daily cron) and implement 12-month `communication_log` archiving / 3-month WhatsApp status purge (`FR-17`) once retention schedule is finalized.
-- Confirm `20261223150000_activity_log_purge_schedule.sql` is applied live and confirm whether the legacy `gemini-test` function is removed on Supabase before M4.
+- Implement 12-month `communication_log` archiving and 3-month WhatsApp status purge (`FR-17`) once the retention schedule is finalized.
+- Add `sold_out` handling to `public_menu` once Mawar signs off (`FR-08` PR #100 currently falls back without `sold_out`, dropping `display_unit`).
