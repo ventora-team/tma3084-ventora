@@ -571,10 +571,76 @@ One entry per significant AI-assisted piece of work, using the fields from secti
 ## AI-030
 
 - **Date:** 27 Dec 2026
+- **Owner:** AZ-Stacker (Adam), ran the AI and made the changes
+- **Target Feature / Module:** Money in integer sen (SRS BR-02): `lib/features/orders/domain/order.dart`, `order_rules.dart`, `pending_payment.dart`, order list and details screens, menu price display and form, and matching tests
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** Adam's ranked work list, item 4: money to integer sen. SRS v1.0 BR-02 and FR-05: deposit is 30%, rounded half-up to whole sen.
+- **AI Output Summary:** `Order.total` (double) changed to `totalSen` (int). Deposit and balance are computed in sen with the same half-up rule as the server. The parse, deposit and balance helpers in `order_rules` return sen. Display uses `formatRinggit` and `formatPriceSen`. Tests updated to sen values. Vouchers stay in RM and are converted to sen when applied.
+- **Human Refinement & Debugging:**
+  - [To be completed by the reviewer: what was checked by hand, and any change rejected.]
+- **Verification & GitHub PR Link:**
+  - `flutter test`: 223 passing on this branch. `flutter analyze`: No issues found! (ran in 5.6s).
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/95
+
+---
+
+## AI-031
+
+- **Date:** 27 Dec 2026
+- **Owner:** AZ-Stacker (Adam), ran the AI and made the changes
+- **Target Feature / Module:** FR-09 points per pack per size (SRS v1.1): `supabase/migrations/20261226160000_points_per_pack_fr09.sql`, `supabase/tests/fr09_points_per_pack_check.sql`
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** SRS v1.1 FR-09 (points per pack per size), the owner's answer that points are per size, and Adam's ranked work list, item 2.
+- **AI Output Summary:** Adds `points_per_pack` to `product_sizes`, backfilled from `products.points_value`. Adds a default trigger and a sync trigger, both transitional until the per-size form exists. `earn_order_points` now sums quantity times points per pack for each size. The check script has four cases and runs inside a transaction that is rolled back.
+- **Human Refinement & Debugging:**
+  - None
+- **Verification & GitHub PR Link:**
+  - Check script: [pending: result of `fr09_points_per_pack_check.sql` from the PC run].
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/97
+
+---
+
+## AI-032
+
+- **Date:** 27 Dec 2026
+- **Owner:** AZ-Stacker (Adam), ran the AI and made the changes
+- **Target Feature / Module:** FR-11 accounts and roles: `supabase/functions/admin-set-role/index.ts` and `index_test.ts`
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** Adam's ranked work list, item 5: deploy the `admin-set-role` and `admin-reset-password` edge functions (SRS FR-11).
+- **AI Output Summary:** Moves the caller check onto `_shared/owner.ts`, matching the other admin functions. Only an active owner can change roles. Validates `user_id` and role, refuses changing your own role or the owner's role, and returns 403 "Owner login required" when there is no sign-in. Adds a check that the role update changed a row before the activity log entry is written, so a blocked update is not reported as done. Adds four tests (CORS, method, sign-in, role validation).
+- **Human Refinement & Debugging:**
+  - [To be completed by the reviewer: what was checked by hand, and any change rejected.]
+  - Deno needs `--allow-env` and `--allow-net` to run the tests; without them the tests fail on permissions, not on logic.
+- **Verification & GitHub PR Link:**
+  - `deno test --allow-env --allow-net supabase/functions`: 37 passing on this branch.
+  - Not yet deployed. Deployment needs Mawar's sign-off.
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/98
+
+---
+
+## AI-033
+
+- **Date:** 27 Dec 2026
+- **Owner:** AZ-Stacker (Adam), ran the AI and made the changes
+- **Target Feature / Module:** FR-04 order status names and cleanup: `lib/features/orders/domain/order.dart`, `lib/features/orders/presentation/order_details_screen.dart`, and removal of the unused sample order repository `lib/features/orders/data/order_repository.dart`
+- **AI Tool & Model Used:** Claude Code, model Claude Haiku 5.5
+- **Specification / Prompt Provided:** Adam's ranked work list, item 6: align order status names with the agreed register and remove unused sample orders (SRS v1.0 FR-04).
+- **AI Output Summary:** Order status names aligned to the agreed register in `order.dart` and `order_details_screen.dart`. The sample order repository is removed (49 lines); nothing on develop references it.
+- **Human Refinement & Debugging:**
+  - [To be completed by the reviewer: what was checked by hand, and any change rejected.]
+- **Verification & GitHub PR Link:**
+  - `flutter analyze` and `flutter test`: [pending: results from the PC run].
+  - PR: https://github.com/ventora-team/tma3084-ventora/pull/99
+
+---
+
+## AI-034
+
+- **Date:** 27 Dec 2026
 - **Owner:** Md Habibullah Habib (102349)
 - **Target Feature / Module:** FR-08 customer QR menu, SDS 6.4, UI-20 (`qr-menu/script.js`, `qr-menu/style.css`, `qr-menu/README.md`)
 - **AI Tool & Model Used:** ChatGPT (OpenAI; model not confirmed)
 - **Specification / Prompt Provided:** The FR-08 and v1.1 requirements from the team: read-only public menu, category grouping, availability, integer-sen pricing, pack weights and count units, 60-second polling, last-updated time, offline handling, existing Netlify QR, and supplied shop logo.
 - **AI Output Summary:** Suggested JavaScript and CSS updates for the public menu, plus README instructions. Implemented grouped product display, size and availability labels, integer-sen formatting, polling, and retention of the last good response in memory. The older public view is handled without inventing unavailable fields.
 - **Human Refinement & Debugging:** Habibullah created a new feature branch from develop, opened the project in VS Code, applied and saved the suggested changes, started the local server, and checked the displayed menu and changing last-updated time. Photos were absent in the current live data.
-- **Verification & GitHub PR Link:** JavaScript syntax and Git diff whitespace checked. Eleven simulated-data logic checks passed (not live acceptance tests). Local live menu opened and polling was observed by Habibullah. The live public view lacks the new availability and size metadata; actual sold-out, weight-pack, approved image/logo and phone accessibility tests remain pending. PR link to be added after opening the PR.
+- **Verification & GitHub PR Link:** JavaScript syntax and Git diff whitespace checked. Eleven simulated-data logic checks passed (not live acceptance tests). Local live menu opened and polling was observed by Habibullah. The live public view lacks the new availability and size metadata; actual sold-out, weight-pack, approved image/logo and phone accessibility tests remain pending. PR: https://github.com/ventora-team/tma3084-ventora/pull/100

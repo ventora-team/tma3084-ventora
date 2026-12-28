@@ -276,7 +276,7 @@ class SupabaseOrderStore {
       pickupDate: DateTime.parse(
         (row['pickup_at'] ?? row['created_at']) as String,
       ).toLocal(),
-      total: (row['grand_total_sen'] as num? ?? 0) / 100,
+      totalSen: (row['grand_total_sen'] as num? ?? 0).toInt(),
       status: statusFromDb(row['status'] as String),
       channel: _channelLabel(row['channel'] as String),
       allergens: allergies.isEmpty

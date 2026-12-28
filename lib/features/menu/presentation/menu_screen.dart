@@ -175,7 +175,7 @@ class _MenuCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final price = item.price?.toStringAsFixed(2) ?? '-';
+    final price = item.priceSen == null ? '-' : formatPriceSen(item.priceSen!);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),

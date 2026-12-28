@@ -39,7 +39,7 @@ Order _order({int? dbId}) => Order(
   id: 'MCH-LOCAL',
   customer: 'Test',
   pickupDate: DateTime(2026, 12, 26),
-  total: 50,
+  totalSen: 5000,
   status: OrderStatus.received,
   dbId: dbId,
 );
