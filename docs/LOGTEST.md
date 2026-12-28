@@ -18,6 +18,8 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
 | TC-NAS-10 | FR-17 | `enquiry_test.dart` (enquiries, reopen guard, Trash, WhatsApp link, `clearLocal`) | Unit & Widget (Flutter) | Nasriq | 2026-12-26 | Pass (9/9 Flutter) |
 | TC-NAS-11 | FR-17, FR-20, FR-AI-01, FR-AI-02 | Post-fix full suite: release flow, comm log, AI-only approval, 200% scale, Deno | Unit, Widget & Deno | Nasriq | 2026-12-26 | Pass (209/209 Flutter, 61.05% cov; 32/32 Deno) |
 | TC-NAS-12 | FR-17, FR-AI-01, FR-AI-02 | v1.1 sync: `UI-14` -> `UI-16` nav, server complaint guard, landline redaction, full suite | Unit, Widget & Deno | Nasriq | 2026-12-26 | Pass (219/219 Flutter, 60.87% cov; 33/33 Deno) |
+| TC-ZUL-01 | Multiple FR modules | Full Flutter application | Unit & Widget (Flutter) | Zulirfan | 2026-12-28 | Pass (247/247, 65.03% coverage) |
+| TC-ZUL-02 | FR-05, FR-15 | Order Receipt (Preview & PDF Download) | Functional (Windows Desktop) | Mohd Zulirfan | 2026-12-28 | Pass |
 | SUS-T01 | NFR-SUS-01 | Accessibility: contrast (`>= 4.5:1`), labels, `200%` text scale | Widget & Audit (Flutter) | Nasriq | 2026-12-09 | Pass (`0/0/0`) |
 | SUS-T02 | NFR-SUS-02 | Cold start-up time on Android (`vivo V2507A`, Android 16) *(STD Table 11: SUS-T05)* | Device (ADB) | Nasriq | 2026-12-08 | Pass (`251 ms` avg) |
 | SUS-T03 | FR-SUS-01 | Offline AI template fallback & complaint `Retry` | Device (Airplane mode) | Nasriq | 2026-12-08 | Pass (`0` lost) |
@@ -342,4 +344,42 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
   4. Run `deno test --allow-env` across `ai-reply-draft`, `admin-create-staff`, `admin-set-active`, and `admin-reset-password`.
 - **Expected Result:** Formatting clean, zero analyzer issues, all Flutter and Deno tests pass, line coverage `>= 60%`.
 - **Actual Result:** Format clean (`93` files, `0` changed); `flutter analyze` `0` issues; Flutter `219/219` passed (`0` skipped), `60.87%` line coverage (`2897/4759`); Deno `33/33` passed (`17` `ai-reply-draft` + `6` `admin-create-staff` + `6` `admin-set-active` + `4` `admin-reset-password`).
+- **Status:** Pass
+
+## TC-ZUL-01
+- **Related FR-ID:** Multiple FR modules (full regression)
+- **Feature / Module:** Full Flutter application (Admin, Inventory, Loyalty, Menu and other feature tests)
+- **Test Type:** Unit & Widget (Flutter)
+- **Tester:** Mohd Zulirfan Bin Norul
+- **Date:** 28 Dec 2026
+- **Build / Version:** `test/add-feature-dialog-tests` (`d2361f8`)
+- **Device / Android Version:** Windows 11 (`flutter test --coverage`)
+- **Test File / Function:** `test/` (full Flutter test suite)
+- **Test Objective:** Verify full regression test suite, maintain line coverage above 60%, and confirm zero Flutter analyzer issues.
+- **Preconditions:** Latest `develop` merged into test branch (`d2361f8`).
+- **Test Steps:**
+  1. Run `flutter test --coverage`.
+  2. Calculate line coverage from `coverage/lcov.info`.
+  3. Run `flutter analyze`.
+  4. Verify GitHub Actions checks.
+- **Expected Result:** All Flutter tests pass, line coverage `>= 60%`, zero analyzer issues, and CI passes.
+- **Actual Result:** Flutter `247/247` passed (`0` failed); `65.03%` line coverage (`3226/4961`); `flutter analyze` `0` issues; GitHub Actions passed.
+- **Status:** Pass
+
+## TC-ZUL-02
+- **Related FR-ID:** FR-05, FR-15
+- **Feature / Module:** Order receipt preview and PDF download
+- **Test Type:** Functional (Windows Desktop)
+- **Tester:** Mohd Zulirfan Bin Norul
+- **Date:** 28 Dec 2026
+- **Device / OS:** Windows 10
+- **Test Objective:** Verify receipt preview and PDF download, including separate SST rate and SST amount.
+- **Test Steps:**
+  1. Open a completed order.
+  2. Click Preview Receipt.
+  3. Verify receipt details and SST calculation.
+  4. Click Download PDF.
+  5. Open the downloaded PDF and compare its figures with the preview.
+- **Expected Result:** Receipt preview and PDF open successfully. SST rate and amount are displayed separately, and the grand total is correct.
+- **Actual Result:** Preview and downloaded PDF opened successfully. Subtotal RM330.00, SST rate 6%, SST amount RM19.80, and grand total RM349.80. Figures matched.
 - **Status:** Pass

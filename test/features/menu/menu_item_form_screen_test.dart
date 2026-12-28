@@ -10,6 +10,7 @@ void main() {
     t.view.physicalSize = const Size(800, 1400);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
+
     await t.pumpWidget(
       MaterialApp(
         home: MenuItemFormScreen(
@@ -27,6 +28,25 @@ void main() {
     await t.pump();
   }
 
+  Future<void> addSize(WidgetTester t) async {
+    await t.ensureVisible(find.text('Add size'));
+    await t.tap(find.text('Add size'));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> fillValidSize(WidgetTester t) async {
+    await t.enterText(find.widgetWithText(TextField, 'Size label'), 'Small');
+    await t.enterText(find.widgetWithText(TextField, 'Price'), '10');
+  }
+
+  Finder loyaltyPointsField() {
+    return find.byWidgetPredicate(
+      (w) =>
+          w is TextField &&
+          w.decoration?.labelText == 'Points per pack (loyalty)',
+    );
+  }
+
   testWidgets('a new item shows the new-item title', (t) async {
     await pumpForm(t);
     expect(find.text('New menu item'), findsOneWidget);
@@ -42,6 +62,7 @@ void main() {
         priceSen: 1250,
       ),
     );
+
     expect(find.text('Edit menu item'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
@@ -66,28 +87,65 @@ void main() {
   testWidgets('a price that is not a number is rejected', (t) async {
     await pumpForm(t);
     await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
-    await t.ensureVisible(find.text('Add size'));
-    await t.tap(find.text('Add size'));
-    await t.pump();
+    await addSize(t);
+
     await t.enterText(find.widgetWithText(TextField, 'Size label'), 'Small');
     await t.enterText(find.widgetWithText(TextField, 'Price'), 'abc');
     await tapSave(t);
+
     expect(find.text('Enter a valid price.'), findsOneWidget);
+  });
+
+  testWidgets('negative loyalty points are rejected', (t) async {
+    await pumpForm(t);
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
+    await addSize(t);
+    await fillValidSize(t);
+
+    await t.enterText(loyaltyPointsField(), '-5');
+    await tapSave(t);
+
+    expect(find.text('Enter whole points, 0 or more.'), findsOneWidget);
+  });
+
+  testWidgets('decimal loyalty points are rejected', (t) async {
+    await pumpForm(t);
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
+    await addSize(t);
+    await fillValidSize(t);
+
+    await t.enterText(loyaltyPointsField(), '2.5');
+    await tapSave(t);
+
+    expect(find.text('Enter whole points, 0 or more.'), findsOneWidget);
+  });
+
+  testWidgets('non-numeric loyalty points are rejected', (t) async {
+    await pumpForm(t);
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
+    await addSize(t);
+    await fillValidSize(t);
+
+    await t.enterText(loyaltyPointsField(), 'abc');
+    await tapSave(t);
+
+    expect(find.text('Enter whole points, 0 or more.'), findsOneWidget);
   });
 
   testWidgets('a weight pack without a pack weight is rejected', (t) async {
     await pumpForm(t);
     await t.enterText(find.widgetWithText(TextField, 'Name'), 'Cake');
-    await t.ensureVisible(find.text('Add size'));
-    await t.tap(find.text('Add size'));
-    await t.pump();
+    await addSize(t);
+
     await t.enterText(find.widgetWithText(TextField, 'Size label'), 'Half kg');
     await t.enterText(find.widgetWithText(TextField, 'Price'), '20');
+
     await t.ensureVisible(find.text('Count (per piece or box)'));
     await t.tap(find.text('Count (per piece or box)'));
     await t.pumpAndSettle();
     await t.tap(find.text('Weight pack').last);
     await t.pumpAndSettle();
+
     await tapSave(t);
     expect(find.text('Enter the pack weight in whole grams.'), findsOneWidget);
   });
