@@ -383,3 +383,22 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
 - **Expected Result:** Receipt preview and PDF open successfully. SST rate and amount are displayed separately, and the grand total is correct.
 - **Actual Result:** Preview and downloaded PDF opened successfully. Subtotal RM330.00, SST rate 6%, SST amount RM19.80, and grand total RM349.80. Figures matched.
 - **Status:** Pass
+
+## TC-NAS-13
+- **Related FR-ID:** FR-AI-01, NFR-01
+- **Feature / Module:** Live `ai-reply-draft` v2 20-question evaluation (with test product `gfgs` hidden)
+- **Test Type:** Live API / AI Evaluation
+- **Tester:** Muhammad Nasriq Bin Man
+- **Date:** 28 Dec 2026
+- **Build / Version:** `ai-reply-draft` v2 on `pdnhqcjlyszohoxnxzeg` (`develop` `d6a7304`)
+- **Device / Environment:** Windows 11 invoking live Edge Function (`demo` staff token, 5 s pacing)
+- **Test File / Function:** `supabase/functions/ai-reply-draft/index.ts` (STD Table 5.1 / PF-04)
+- **LOGAI Entry No.:** AI-019, AI-028
+- **Test Objective:** Re-run the 20-question English/Malay AI test set after hiding `gfgs` (`id=7`, `available=false`) so live drafts no longer mention test rows and remain within 10 s.
+- **Preconditions:** `gfgs` hidden (`public_menu` returning only `Chocolate Cake` `id=3`); `demo` staff session active.
+- **Test Steps:**
+  1. Send `AI-Q01` through `AI-Q20` paced at 5 s to `ai-reply-draft` v2.
+  2. Score each reply (1-3), check redaction (`RM 30` and `70`), latency, and `gfgs` mentions.
+- **Expected Result:** `>= 80%` rated 2 or 3, all replies `<= 10 s`, financial amounts redacted, `0` mentions of `gfgs`.
+- **Actual Result:** `20/20` drafts returned in `1.23 s` to `5.36 s` (`avg 2.39 s`); `15` rated 3, `5` rated 2, `0` rated 1 (`100%` usable); `RM 30` and `70` redacted to `[amount]`; `0` mentions of `gfgs`. (Note: later on 28 Dec, `id=7` was renamed from `gfgs` to `choc chip cookies`.)
+- **Status:** Pass
