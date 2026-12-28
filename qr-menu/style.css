@@ -182,3 +182,29 @@ footer {
   height: auto;
   z-index: 10;
 }
+
+/* FR-08: categories and availability */
+#menu { display: block; }
+.category-group { margin-bottom: 32px; }
+.category-heading { margin: 0 0 16px; font-size: 1.35rem; }
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 20px;
+}
+.availability {
+  display: inline-block;
+  margin: 4px 0 8px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.availability.available { color: #14532d; background: #dcfce7; }
+.availability.unavailable { color: #7f1d1d; background: #fee2e2; }
+article .price { margin-top: 6px; }
+@media (max-width: 680px) {
+  .product-grid { gap: 12px; }
+  .filters { flex-direction: column; }
+  input, select { width: 100%; min-height: 48px; }
+}
