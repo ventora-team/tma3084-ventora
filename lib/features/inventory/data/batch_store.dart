@@ -13,7 +13,7 @@ class SupabaseBatchStore implements BatchStore {
 
   static const _timeout = Duration(seconds: 15);
   static const _columns =
-      'id, product_id, quantity, received_on, replace_by, removed_at';
+      'id, product_id, quantity, received_on, replace_by, removed_at, early_status';
 
   @override
   Future<List<InventoryBatch>> fetchAll() async {
@@ -59,6 +59,23 @@ class SupabaseBatchStore implements BatchStore {
         .timeout(_timeout);
   }
 
+  @override
+  Future<void> markEarly(String batchId, String status) async {
+    await _supabase
+        .rpc(
+          'mark_batch_early',
+          params: {'p_batch': batchId, 'p_status': status},
+        )
+        .timeout(_timeout);
+  }
+
+  @override
+  Future<void> restore(String batchId) async {
+    await _supabase
+        .rpc('restore_batch', params: {'p_batch': batchId})
+        .timeout(_timeout);
+  }
+
   static InventoryBatch _fromRow(Map<String, dynamic> row) {
     final batch = InventoryBatch(
       id: row['id'] as String,
@@ -68,6 +85,7 @@ class SupabaseBatchStore implements BatchStore {
       replaceBy: DateTime.parse(row['replace_by'] as String),
     );
     batch.removed = row['removed_at'] != null;
+    batch.earlyStatus = row['early_status'] as String?;
     return batch;
   }
 }
@@ -146,6 +164,20 @@ class MemoryBatchStore implements BatchStore {
   Future<void> markRemoved(String batchId) async {
     for (final b in _batches) {
       if (b.id == batchId) b.removed = true;
+    }
+  }
+
+  @override
+  Future<void> markEarly(String batchId, String status) async {
+    for (final b in _batches) {
+      if (b.id == batchId) b.earlyStatus = status;
+    }
+  }
+
+  @override
+  Future<void> restore(String batchId) async {
+    for (final b in _batches) {
+      if (b.id == batchId) b.earlyStatus = null;
     }
   }
 }

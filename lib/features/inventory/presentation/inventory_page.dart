@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/session.dart';
 import '../../menu/data/menu_repository.dart';
 import '../data/batch_store.dart';
 import '../domain/inventory_repository.dart';
@@ -180,8 +181,38 @@ class _ProductCardState extends State<_ProductCard> {
     widget.onChanged();
   }
 
-  String _stateLabel(InventoryBatch b) =>
-      widget.repo.stateOf(b) == BatchState.expired ? 'Expired' : 'Sold out';
+  Future<void> _markEarly(InventoryBatch b, String status) async {
+    try {
+      await widget.repo.markEarly(b.id, status);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not mark the batch: $e')));
+      return;
+    }
+    widget.onChanged();
+  }
+
+  Future<void> _restoreBatch(InventoryBatch b) async {
+    try {
+      await widget.repo.restoreBatch(b.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not restore the batch: $e')),
+      );
+      return;
+    }
+    widget.onChanged();
+  }
+
+  String _stateLabel(InventoryBatch b) => switch (widget.repo.stateOf(b)) {
+    BatchState.expired => 'Expired',
+    BatchState.markedEarly =>
+      b.earlyStatus == 'unusable' ? 'Unusable' : 'Marked expired',
+    _ => 'Sold out',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -207,6 +238,7 @@ class _ProductCardState extends State<_ProductCard> {
               batch: b,
               unit: item.unit,
               onRemove: () => _removeBatch(b),
+              onMarkEarly: (status) => _markEarly(b, status),
             ),
           if (inactive.isNotEmpty) ...[
             TextButton(
@@ -226,6 +258,10 @@ class _ProductCardState extends State<_ProductCard> {
                     unit: item.unit,
                     label: _stateLabel(b),
                     onRemove: () => _removeBatch(b),
+                    onRestore:
+                        currentRole.value.isManager && b.earlyStatus != null
+                        ? () => _restoreBatch(b)
+                        : null,
                   ),
                 ),
           ],
@@ -249,12 +285,20 @@ class _BatchRow extends StatelessWidget {
     required this.unit,
     required this.onRemove,
     this.label,
+    this.onMarkEarly,
+    this.onRestore,
   });
 
   final InventoryBatch batch;
   final String unit;
   final String? label;
   final VoidCallback onRemove;
+
+  /// Called with 'expired' or 'unusable'. Null hides the mark actions.
+  final void Function(String status)? onMarkEarly;
+
+  /// Null unless the batch is marked early and the user is Owner or Admin.
+  final VoidCallback? onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -268,10 +312,32 @@ class _BatchRow extends StatelessWidget {
         'Received ${_date(batch.receivedOn)} · '
         'Replace by ${_date(batch.replaceBy)}',
       ),
-      trailing: IconButton(
-        tooltip: 'Remove batch',
-        icon: const Icon(Icons.delete_outline),
-        onPressed: onRemove,
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Batch actions',
+        onSelected: (choice) {
+          switch (choice) {
+            case 'expired':
+              onMarkEarly?.call('expired');
+            case 'unusable':
+              onMarkEarly?.call('unusable');
+            case 'restore':
+              onRestore?.call();
+            case 'remove':
+              onRemove();
+          }
+        },
+        itemBuilder: (_) => [
+          if (onMarkEarly != null) ...[
+            const PopupMenuItem(value: 'expired', child: Text('Mark expired')),
+            const PopupMenuItem(
+              value: 'unusable',
+              child: Text('Mark unusable'),
+            ),
+          ],
+          if (onRestore != null)
+            const PopupMenuItem(value: 'restore', child: Text('Restore')),
+          const PopupMenuItem(value: 'remove', child: Text('Remove batch')),
+        ],
       ),
     );
   }
