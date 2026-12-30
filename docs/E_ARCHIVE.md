@@ -22,8 +22,8 @@ Per the course ESD assessment brief (Table 5, `e-Archive (GitHub repository and 
 
 ## 3. Source Code & Tests
 - **Flutter app:** [`lib/`](../lib/) (`main.dart`, `features/` for orders, menu, inventory, loyalty/vouchers, enquiries, templates, complaints, AI reply drafts, admin, notifications)
-- **Database migrations & Edge Functions:** [`supabase/migrations/`](../supabase/migrations/) (42 migrations live through `20261226170000`) and [`supabase/functions/`](../supabase/functions/) (`ai-reply-draft`, `staff-login`, `admin-*`)
-- **Automated tests:** [`test/`](../test/) (baseline on `047bb88`: `247/247` Flutter tests passing, `65.02%` line coverage; `deno test`: `33/33` across tested Edge Functions)
+- **Database migrations & Edge Functions:** [`supabase/migrations/`](../supabase/migrations/) (43 migrations live through `20261227100000`) and [`supabase/functions/`](../supabase/functions/) (`ai-reply-draft`, `admin-*`; `staff-login` v3 is deployed live, source not in this repo)
+- **Automated tests:** [`test/`](../test/) (`develop` `13d25bb`: `252/252` Flutter tests passing, `64.64%` line coverage, `3247/5023`; `deno test --allow-env --allow-net`: `37/37` across 5 tested Edge Functions)
 - **Static QR menu page:** [`qr-menu/`](../qr-menu/)
 
 ## 4. In-Repo Documentation & Process Logs
@@ -45,7 +45,7 @@ Per the course ESD assessment brief (Table 5, `e-Archive (GitHub repository and 
 - **Completed Final Submission Checklist** (Table 11, 17 partitions)
 
 ## 6. Release Checklist (for `v1.0.0` e-Archive Tag)
-- [ ] Merge pending PRs (`#106`, `#105`, `#87` as applicable) into `develop`
+- [x] Merge pending PRs (`#105`, `#106`, `#107` merged 30 Dec 2026; `#87` closed unmerged) into `develop`
 - [ ] Merge `develop` into `main`
 - [ ] Tag `v1.0.0` on `main` and publish GitHub Release
 - [ ] Attach installable Android APK (`--split-per-abi` recommended) and final PDFs to the `v1.0.0` release

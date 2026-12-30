@@ -18,6 +18,7 @@ Executed test records for Mawar Cake House App (G01 T03, Ventora).
 | TC-NAS-10 | FR-17 | `enquiry_test.dart` (enquiries, reopen guard, Trash, WhatsApp link, `clearLocal`) | Unit & Widget (Flutter) | Nasriq | 2026-12-26 | Pass (9/9 Flutter) |
 | TC-NAS-11 | FR-17, FR-20, FR-AI-01, FR-AI-02 | Post-fix full suite: release flow, comm log, AI-only approval, 200% scale, Deno | Unit, Widget & Deno | Nasriq | 2026-12-26 | Pass (209/209 Flutter, 61.05% cov; 32/32 Deno) |
 | TC-NAS-12 | FR-17, FR-AI-01, FR-AI-02 | v1.1 sync: `UI-14` -> `UI-16` nav, server complaint guard, landline redaction, full suite | Unit, Widget & Deno | Nasriq | 2026-12-26 | Pass (219/219 Flutter, 60.87% cov; 33/33 Deno) |
+| TC-NAS-13 | FR-AI-01, NFR-01 | Live `ai-reply-draft` v2 20-question evaluation (with test product `gfgs` hidden) | Live API / AI Evaluation | Nasriq | 2026-12-28 | Pass (20/20, avg 2.39 s, 15/5/0, 0 `gfgs` hits) |
 | TC-ZUL-01 | Multiple FR modules | Full Flutter application | Unit & Widget (Flutter) | Zulirfan | 2026-12-28 | Pass (247/247, 65.03% coverage) |
 | TC-ZUL-02 | FR-05, FR-15 | Order Receipt (Preview & PDF Download) | Functional (Windows Desktop) | Mohd Zulirfan | 2026-12-28 | Pass |
 | SUS-T01 | NFR-SUS-01 | Accessibility: contrast (`>= 4.5:1`), labels, `200%` text scale | Widget & Audit (Flutter) | Nasriq | 2026-12-09 | Pass (`0/0/0`) |
