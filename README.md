@@ -52,6 +52,8 @@ deno test --allow-env supabase/functions/admin-set-active
 
 ## Docs
 
+- [e-Archive Index](docs/E_ARCHIVE.md)
+- [User Manual](docs/USER_MANUAL.md)
 - [Git Flow and team rules](docs/GIT_FLOW.md)
 - [Backend: Supabase](docs/BACKEND_SUPABASE.md)
 - [AI Usage Log (LOGAI)](docs/LOGAI.md)
