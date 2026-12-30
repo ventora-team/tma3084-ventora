@@ -15,6 +15,8 @@ Recorded defects found and resolved during development and testing (G01 T03, Ven
 | DEF-007 | Android release APK failed Supabase login (`INTERNET` permission missing) | FR-11 | High | Closed | Nasriq |
 | DEF-008 | `SUS-T01` contrast failures, missing password toggle tooltip, and `200%` text-scale overflows | NFR-SUS-01 | Medium | Closed | Nasriq |
 | DEF-009 | Landline phone numbers (e.g. `082-123456`) missed by initial mobile-only redaction regex | FR-AI-01 | Medium | Closed | Nasriq |
+| DEF-010 | `ReplyTemplatesPage` `Edit`/`Delete` row overflowed 37 px horizontally at 200% text scale | FR-20 | Minor | Closed | Nasriq |
+| DEF-011 | Server-side `ai-reply-draft` lacked complaint keyword check (contradicting SDS 6.2) | FR-AI-01 / FR-AI-02 | Major | Closed | Nasriq |
 
 ---
 
@@ -200,3 +202,43 @@ Recorded defects found and resolved during development and testing (G01 T03, Ven
 - **Date fixed:** 22 Dec 2026
 - **Fix / Resolution Notes:** Expanded `_phonePattern` (Dart) and `stripPhoneNumbers` (TypeScript) to match both mobile (`1\d`) and landline (`[3-9]\d?`) numbers with optional `+60` prefix.
 - **Retest Result:** Pass (PR #66 merged `eefc309`; TC-NAS-07 16/16 and TC-NAS-08 10/10)
+
+## DEF-010
+- **Title / Summary:** `ReplyTemplatesPage` `Edit`/`Delete` row overflowed 37 px horizontally at 200% text scale
+- **Reported by:** Nasriq (`@Boci0`)
+- **Date reported:** 26 Dec 2026
+- **Related FR-ID:** FR-20 (NFR-SUS-01)
+- **Related Test ID:** TC-NAS-11
+- **GitHub Issue:** #69 (PR #92)
+- **Steps to Reproduce:**
+  1. Pump `ReplyTemplatesPage` at `360x780` with `TextScaler.linear(2.0)`.
+- **Expected Result:** `0` RenderFlex overflows.
+- **Actual Result:** The `Edit`/`Delete` action row overflowed horizontally by 37 px.
+- **Defect Environment:** Flutter app `ReplyTemplatesPage`
+- **Severity:** Minor
+- **Priority:** Medium
+- **Status:** Closed
+- **Assigned to:** Nasriq
+- **Date fixed:** 26 Dec 2026
+- **Fix / Resolution Notes:** Replaced `Row` with `Wrap` for the action buttons and set `isExpanded: true` on 4 dropdowns in PR #92.
+- **Retest Result:** Pass (PR #92 merged `8d7dc8b`; 209/209 Flutter tests, 0 overflows at 200% scale)
+
+## DEF-011
+- **Title / Summary:** Server-side `ai-reply-draft` lacked complaint keyword check (contradicting SDS 6.2)
+- **Reported by:** Nasriq (`@Boci0`)
+- **Date reported:** 26 Dec 2026
+- **Related FR-ID:** FR-AI-01, FR-AI-02
+- **Related Test ID:** TC-NAS-12, TC-NAS-13
+- **GitHub Issue:** #11, #12 (PR #93)
+- **Steps to Reproduce:**
+  1. Call `ai-reply-draft` directly with a complaint message (e.g. refund/spoilt cake) and without `released: true`.
+- **Expected Result:** Server refuses with HTTP `422` before consuming quota or calling Gemini.
+- **Actual Result:** Only the client UI checked complaint keywords; direct calls could still reach Gemini.
+- **Defect Environment:** Supabase Edge Function `ai-reply-draft`
+- **Severity:** Major
+- **Priority:** High
+- **Status:** Closed
+- **Assigned to:** Nasriq
+- **Date fixed:** 26 Dec 2026
+- **Fix / Resolution Notes:** Added server-side complaint keyword guard returning HTTP `422` before quota check and Gemini call unless `released === true` (PR #93).
+- **Retest Result:** Pass (PR #93 merged `e420509`; `ai-reply-draft` v2 live 20/20 on 28 Dec, `deno test` 17/17)
