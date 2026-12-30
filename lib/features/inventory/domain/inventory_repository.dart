@@ -12,7 +12,7 @@ class InventoryException implements Exception {
   String toString() => message;
 }
 
-enum BatchState { active, soldOut, expired }
+enum BatchState { active, soldOut, expired, markedEarly }
 
 class InventoryBatch {
   InventoryBatch({
@@ -29,6 +29,9 @@ class InventoryBatch {
   final DateTime receivedOn;
   final DateTime replaceBy;
   bool removed = false;
+
+  /// 'expired' or 'unusable' when marked early (FR-07); null otherwise.
+  String? earlyStatus;
 }
 
 /// Stores stock batches (FR-07). See data/batch_store.dart for the implementations.
@@ -45,6 +48,12 @@ abstract class BatchStore {
 
   /// Soft delete: the row stays for the activity log.
   Future<void> markRemoved(String batchId);
+
+  /// Marks a live batch 'expired' or 'unusable' before its replace-by date.
+  Future<void> markEarly(String batchId, String status);
+
+  /// Clears an early mark. The database allows this for the Owner or Admin only.
+  Future<void> restore(String batchId);
 }
 
 /// Stock is the sum of active batches (in date, quantity above zero).
@@ -74,6 +83,7 @@ class InventoryRepository {
 
   BatchState stateOf(InventoryBatch b) {
     if (b.replaceBy.isBefore(today())) return BatchState.expired;
+    if (b.earlyStatus != null) return BatchState.markedEarly;
     if (b.quantity <= 0) return BatchState.soldOut;
     return BatchState.active;
   }
@@ -130,5 +140,34 @@ class InventoryRepository {
     for (final b in _batches) {
       if (b.id == batchId) b.removed = true;
     }
+  }
+
+  /// Marks a live batch expired or unusable early (FR-07). It stops counting towards stock.
+  Future<void> markEarly(String batchId, String status) async {
+    if (status != 'expired' && status != 'unusable') {
+      throw InventoryException('Choose expired or unusable.');
+    }
+    await _store.markEarly(batchId, status);
+    for (final b in _batches) {
+      if (b.id == batchId) b.earlyStatus = status;
+    }
+  }
+
+  /// Restores a marked batch. Owner or Admin only, and only before its replace-by date.
+  Future<void> restoreBatch(String batchId) async {
+    InventoryBatch? batch;
+    for (final b in _batches) {
+      if (b.id == batchId) batch = b;
+    }
+    if (batch == null || batch.earlyStatus == null) {
+      throw InventoryException('This batch is not marked early.');
+    }
+    if (batch.replaceBy.isBefore(today())) {
+      throw InventoryException(
+        'This batch has passed its replace-by date and cannot be restored.',
+      );
+    }
+    await _store.restore(batchId);
+    batch.earlyStatus = null;
   }
 }
