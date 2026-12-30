@@ -2,7 +2,7 @@
 
 Owner: Nasriq (backend and AI). Covers the tasks from 14 Nov: tables, username login, public QR menu, Gemini test call.
 
-Live project: `mawar-cake-house` (free plan, Singapore), https://pdnhqcjlyszohoxnxzeg.supabase.co , in Nasriq's Supabase organization. All 42 migrations through `20261226170000_sizes_and_packs_fr06.sql` are applied live (including `20261223150000_activity_log_purge_schedule.sql`, `20261226110000`/`120000` FR-16, `20261226150000` Trash purge cron, `20261226160000` FR-09 points per pack, and `20261226170000` FR-06 sizes and packs, pushed 28 Dec 2026). All four `pg_cron` jobs (`points-hold-alerts`, `purge-activity-log`, `purge-communication-trash`, `refresh-alerts`) are active, `ai-reply-draft` v2 is active, and the legacy `gemini-test` function has been deleted. Ask Nasriq or Adam for dashboard access if needed.
+Live project: `mawar-cake-house` (free plan, Singapore), https://pdnhqcjlyszohoxnxzeg.supabase.co , in Nasriq's Supabase organization. All 43 migrations through `20261227100000_batch_restore_fr07.sql` are applied live (including `20261223150000_activity_log_purge_schedule.sql`, `20261226110000`/`120000` FR-16, `20261226150000` Trash purge cron, `20261226160000` FR-09 points per pack, `20261226170000` FR-06 sizes and packs pushed 28 Dec 2026, and `20261227100000` FR-07 batch restore pushed 30 Dec 2026). All five `pg_cron` jobs (`customer-retention`, `points-hold-alerts`, `purge-activity-log`, `purge-communication-trash`, `refresh-alerts`) are active, `ai-reply-draft` v2 is active, and the legacy `gemini-test` function has been deleted. Ask Nasriq or Adam for dashboard access if needed.
 
 ## Files
 
@@ -20,6 +20,7 @@ Live project: `mawar-cake-house` (free plan, Singapore), https://pdnhqcjlyszohox
 | `supabase/migrations/20261223120000_enquiries_fr17.sql`, `...26150000_comm_log_trash_purge_schedule.sql` | `enquiries` (`ENQ-YYYY-MM-XXXX`, open/resolved, nullable `order_id`, owner/admin assign & reopen, auto-unassign on deactivate), `communication_log` (staff own / owner & admin all / owner-only 30-day Trash soft-delete), and daily `pg_cron` Trash purge schedule. `20261223120000` merged in PR #73 and live 23 Dec; `20261226150000` merged in PR #93 and live (active `purge-communication-trash` cron) |
 | `supabase/migrations/20261223130000_complaints_released_fr_ai_02.sql` | Updates `complaints` (`released` status, nullable `order_id`, staff read own flagged rows) and allows `complaint_release` in `activity_log`. Merged in PR #77; live 23 Dec |
 | `supabase/migrations/20261223140000_activity_log_owner_only.sql`, `...23150000_activity_log_purge_schedule.sql` | `is_strict_owner()` activity log read policy, 1-month purge function, and daily `pg_cron` schedule (`FR-12`) |
+| `supabase/migrations/20261227100000_batch_restore_fr07.sql` | Adds `early_marked_at`, `early_marked_by`, `early_status` on `inventory_batch`, plus `inventory_batch_guard_early`, `mark_batch_early`, and `restore_batch` (`FR-07`). Merged in PR #105; live 30 Dec |
 | `supabase/functions/ai-reply-draft/` | AI reply draft Edge Function (`is_staff`, server-side complaint guard before quota/Gemini unless `released: true`, `use_ai_quota`, `products` + `product_sizes(label)` menu context without prices, `language` `en`/`ms`, financial/phone/self-intro name redaction, distinct error `reason` codes, 7.5 s timeout, key in Supabase secrets; renamed from `gemini-test` in PR #65 and deployed live 23 Dec) |
 | `supabase/functions/admin-create-staff/`, `admin-set-active/`, `admin-delete-staff/`, `admin-set-role/`, `admin-reset-password/` | Owner/admin staff account creation, activation/deactivation, role change, temporary password reset, and removal with activity logging |
 
@@ -118,7 +119,7 @@ It uses the fixed model `gemini-3.5-flash-lite` (about 1.5 s per reply). Do not 
 
 ## How this was tested
 
-- `deno test --allow-env` across `ai-reply-draft` (17), `admin-create-staff` (6), `admin-set-active` (6), and `admin-reset-password` (4): 33 tests.
+- `deno test --allow-env --allow-net supabase/functions` across `ai-reply-draft` (17), `admin-create-staff` (6), `admin-set-active` (6), `admin-reset-password` (4), and `admin-set-role` (4): 37 tests (`admin-delete-staff` has no `index_test.ts`).
 - `flutter test --no-pub test/features/ai/ai_service_test.dart test/features/templates/reply_templates_test.dart test/features/enquiries/enquiry_test.dart test/features/complaints/complaint_box_test.dart` (plus full suite in `docs/LOGTEST.md`).
 - Daily cap (18 Nov): all migrations run in PGlite with Supabase's default table rights, checking: requests 1 to 100 pass and 101 is refused, the count stops at 100, a new day starts again, inactive accounts are refused without using the count, the public key cannot call it, and signed-in users can neither read nor reset the counter.
 - The migrations were run in an in-memory Postgres (PGlite) with a stand-in for Supabase's `auth` schema, checking: the trigger makes profiles, duplicate usernames fail, not-logged-in users see only `public_menu`, staff add orders but cannot delete them or change points, expired points do not count, staff cannot make themselves owner.
