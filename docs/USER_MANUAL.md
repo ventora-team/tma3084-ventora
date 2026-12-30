@@ -65,4 +65,4 @@ Use this tab to draft replies to customer WhatsApp or Instagram messages:
 - The public QR menu is a read-only, no-login page backed by the Supabase `public_menu` view (`GET https://<project>.supabase.co/rest/v1/public_menu?select=*`).
 - Only safe customer-facing columns are exposed (product details and sizes from `product_sizes`). Halal certification is shown as one shop-wide halal image on the menu, not a per-item label.
 - Items with zero stock remain visible on the QR menu labelled **Out of Stock** (`FR-07`) until an item is deactivated.
-- *(Add the final printed QR image / hosted page URL before client handover.)*
+- Live customer QR menu page: https://benevolent-elf-19fcbc.netlify.app/ *(printed QR image and `qr-menu/` redeploy to be finalised before handover).*
