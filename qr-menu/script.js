@@ -109,9 +109,11 @@ function render() {
         price.textContent = sizeText(s, p);
         body.append(price);
       }
+      card.classList.toggle("sold-out", availability(p) === "Sold out");
       card.append(img, body);
       grid.append(card);
     }
+    group.append(grid);
     group.append(grid);
     menu.append(group);
   }
@@ -173,7 +175,7 @@ async function loadHalalLogo() {
     logo.src = SUPABASE_URL + "/storage/v1/object/public/shop-assets/" +
       String(row.value).split("/").map(encodeURIComponent).join("/");
     logo.hidden = false;
-  } catch (_) {}
+  } catch (_) { }
 }
 
 load();
