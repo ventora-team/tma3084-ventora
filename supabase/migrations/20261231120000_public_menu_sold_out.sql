@@ -13,6 +13,7 @@ as $$
      where b.product_id = p_product_id
        and b.removed_at is null
        and b.replace_by >= current_date
+       and b.early_status is null
   ), 0) <= 0
 $$;
 
