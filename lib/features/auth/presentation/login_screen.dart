@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/theme.dart';
+
+const String kQrMenuUrl = 'https://benevolent-elf-19fcbc.netlify.app/';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.onSignIn, this.onViewShopMenu});
@@ -92,13 +95,16 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _handleViewShopMenu() {
-    if (widget.onViewShopMenu != null) {
-      widget.onViewShopMenu!();
-      return;
+  Future<void> _handleViewShopMenu() async {
+    final ok = await launchUrl(
+      Uri.parse(kQrMenuUrl),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the shop menu.')),
+      );
     }
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Opening shop menu...')));
   }
 
   @override

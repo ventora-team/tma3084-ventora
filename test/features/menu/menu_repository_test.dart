@@ -246,6 +246,7 @@ void main() {
         'display_unit': 'g',
         'remove_by': '2027-01-05',
         'points_value': 0,
+        'photo_url': null,
       });
     });
 

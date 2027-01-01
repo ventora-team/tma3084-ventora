@@ -17,7 +17,7 @@ class SupabaseMenuStore implements MenuStore {
     final rows = await _supabase
         .from('products')
         .select(
-          'id, name, description, category, available, unit, display_unit, remove_by, '
+          'id, name, description, category, available, unit, display_unit, remove_by, photo_url, '
           'points_value, product_sizes(id, label, price_sen, pricing_basis, '
           'pack_weight_g, points_per_pack, active, sort_order)',
         )
@@ -129,6 +129,7 @@ class SupabaseMenuStore implements MenuStore {
       displayUnit: row['display_unit'] as String? ?? 'g',
       available: row['available'] as bool? ?? true,
       pointsValue: (row['points_value'] as num?)?.toInt() ?? 0,
+      photoPath: row['photo_url'] as String?,
     );
   }
 }

@@ -1,5 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../data/menu_photo_store.dart';
 import '../../inventory/domain/unit_repository.dart';
 import '../../inventory/presentation/manage_units_dialog.dart';
 import '../data/category_store.dart';
@@ -75,6 +81,25 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
 
   // Once the user picks a unit, changing the category stops overriding it.
   bool _unitChosenByUser = false;
+
+  final _photoStore = MenuPhotoStore();
+  Uint8List? _newPhotoBytes;
+  String _newPhotoExt = 'jpg';
+
+  Future<void> _pickPhoto() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      imageQuality: 85,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    final dot = file.name.lastIndexOf('.');
+    setState(() {
+      _newPhotoBytes = bytes;
+      _newPhotoExt = dot == -1 ? 'jpg' : file.name.substring(dot + 1);
+    });
+  }
 
   // True when editing an existing item and its unit has been changed.
   bool get _unitChanged => widget.item != null && _unit != widget.item!.unit;
@@ -194,6 +219,20 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
     final sizes = _readSizes();
     if (sizes == null) return;
 
+    var photoPath = widget.item?.photoPath;
+    if (_newPhotoBytes != null) {
+      try {
+        photoPath = await _photoStore.upload(
+          bytes: _newPhotoBytes!,
+          extension: _newPhotoExt,
+        );
+      } catch (e) {
+        if (!mounted) return;
+        _showError('Could not upload photo: $e');
+        return;
+      }
+    }
+
     // TODO(OI-xx): which fields are required is not confirmed with the client.
     final item =
         widget.item ??
@@ -205,7 +244,8 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
       ..unit = _unit
       ..displayUnit = _displayUnit
       ..sizes = sizes
-      ..removeBy = _removeBy;
+      ..removeBy = _removeBy
+      ..photoPath = photoPath;
     try {
       await _repo.save(item);
     } catch (e) {
@@ -315,6 +355,38 @@ class _MenuItemFormScreenState extends State<MenuItemFormScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Center(
+            child: Column(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 160,
+                    height: 120,
+                    child: _newPhotoBytes != null
+                        ? Image.memory(_newPhotoBytes!, fit: BoxFit.cover)
+                        : widget.item?.photoPath != null
+                        ? Image.network(
+                            Supabase.instance.client.storage
+                                .from('menu-photos')
+                                .getPublicUrl(widget.item!.photoPath!),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stack) =>
+                                const Icon(Icons.image_not_supported),
+                          )
+                        : const Icon(Icons.image_outlined, size: 48),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _pickPhoto,
+                  icon: const Icon(Icons.photo_camera),
+                  label: const Text('Choose photo'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
           TextField(
             controller: _name,
             decoration: const InputDecoration(labelText: 'Name'),
