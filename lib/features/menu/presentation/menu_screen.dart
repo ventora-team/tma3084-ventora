@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/session.dart';
 import '../../shop/presentation/halal_logo_screen.dart';
@@ -185,16 +186,27 @@ class _MenuCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Placeholder: the design's photos are not in the project.
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox(
+                    width: 72,
+                    height: 72,
+                    child: item.photoPath == null
+                        ? Container(
+                            color: theme.colorScheme.secondaryContainer,
+                            child: const Icon(Icons.cake_outlined),
+                          )
+                        : Image.network(
+                            Supabase.instance.client.storage
+                                .from('menu-photos')
+                                .getPublicUrl(item.photoPath!),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stack) =>
+                                const Icon(Icons.cake_outlined),
+                          ),
                   ),
-                  child: const Icon(Icons.cake_outlined),
                 ),
+
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

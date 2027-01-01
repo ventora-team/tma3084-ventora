@@ -64,6 +64,7 @@ class MenuItem {
     this.displayUnit = 'g',
     this.available = true,
     this.pointsValue = 0,
+    this.photoPath,
   }) : sizes =
            sizes ??
            [
@@ -101,6 +102,9 @@ class MenuItem {
   int pointsValue;
 
   bool available;
+
+  /// Path inside the menu-photos bucket, e.g. cake-mita-1735700000.jpg. Null when no photo.
+  String? photoPath;
 
   /// First size, or null when there are none. Used by screens that still show one price.
   ProductSize? get primarySize => sizes.isEmpty ? null : sizes.first;
@@ -246,6 +250,7 @@ class MenuRepository {
     'display_unit': item.displayUnit,
     'remove_by': item.removeBy == null ? null : dateOnly(item.removeBy!),
     'points_value': item.pointsValue,
+    'photo_url': item.photoPath,
   };
 
   /// yyyy-mm-dd, as the `date` column expects.
