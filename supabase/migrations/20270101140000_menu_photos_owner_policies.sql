@@ -1,9 +1,17 @@
-$dst = "C:\Users\EDU\Downloads\ci-check-fr06"
-Copy-Item "$src\lib\features\auth\presentation\login_screen.dart" "$dst\lib\features\auth\presentation\login_screen.dart" -Force
-Copy-Item "$src\lib\features\menu\data\menu_repository.dart" "$dst\lib\features\menu\data\menu_repository.dart" -Force
-Copy-Item "$src\lib\features\menu\data\supabase_menu_store.dart" "$dst\lib\features\menu\data\supabase_menu_store.dart" -Force
-Copy-Item "$src\lib\features\menu\data\menu_photo_store.dart" "$dst\lib\features\menu\data\menu_photo_store.dart" -Force
-Copy-Item "$src\lib\features\menu\presentation\menu_item_form_screen.dart" "$dst\lib\features\menu\presentation\menu_item_form_screen.dart" -Force
-Copy-Item "$src\qr-menu\script.js" "$dst\qr-menu\script.js" -Force
-Copy-Item "$src\qr-menu\style.css" "$dst\qr-menu\style.css" -Force
-Copy-Item "$src\supabase\migrations\20261231120000_public_menu_sold_out.sql" "$dst\supabase\migrations\20261231120000_public_menu_sold_out.sql" -Force
+-- Owner uploads, replaces and removes product photos in the menu-photos bucket.
+insert into storage.buckets (id, name, public)
+values ('menu-photos', 'menu-photos', true)
+on conflict (id) do nothing;
+
+create policy "owner uploads menu photos" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'menu-photos' and is_owner());
+
+create policy "owner replaces menu photos" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'menu-photos' and is_owner())
+  with check (bucket_id = 'menu-photos' and is_owner());
+
+create policy "owner deletes menu photos" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'menu-photos' and is_owner());
