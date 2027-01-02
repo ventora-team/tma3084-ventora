@@ -128,6 +128,7 @@ class _HomePageState extends State<HomePage> {
           _Section.menu,
           _Section.complaints,
           _Section.admin,
+          _Section.account,
         ]
       : const [
           _Section.order,
